@@ -4,593 +4,309 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
 <title>Realms View — Ghost Camera</title>
+
+<!--
+  ╔══════════════════════════════════════════════════════╗
+  ║  REALMS VIEW Ghost Camera v1.0                      ║
+  ║  Capacitor-ready build                              ║
+  ║  Saves to: DCIM/Camera Ghost/ on device             ║
+  ╚══════════════════════════════════════════════════════╝
+
+  HOW SAVING WORKS:
+  - On Android (Capacitor): uses Filesystem + MediaStore
+    → files appear in Gallery under "Camera Ghost" album
+  - On browser (dev/PWA): uses download link fallback
+-->
+
+<!-- Capacitor runtime — injected automatically by Capacitor build -->
+<!-- In browser dev mode this script won't exist, fallback handles it -->
+<script>
+  // Capacitor bridge detection
+  window.__CAPACITOR__ = false;
+  window.addEventListener('DOMContentLoaded', () => {
+    if (window.Capacitor) window.__CAPACITOR__ = true;
+  });
+</script>
+
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
 
   :root {
-    --void: #000000;
-    --deep: #050810;
-    --panel: rgba(5,8,16,0.92);
-    --border: rgba(80,200,255,0.18);
-    --cyan: #00e5ff;
-    --magenta: #e040fb;
-    --green-nv: #39ff14;
-    --amber: #ffab00;
-    --red-rec: #ff1744;
-    --white: #f0f4ff;
-    --mono: 'Share Tech Mono', monospace;
-    --display: 'Orbitron', sans-serif;
+    --void:#000000; --deep:#050810;
+    --panel:rgba(5,8,16,0.92);
+    --border:rgba(80,200,255,0.18);
+    --cyan:#00e5ff; --magenta:#e040fb;
+    --green-nv:#39ff14; --amber:#ffab00;
+    --red-rec:#ff1744; --white:#f0f4ff;
+    --mono:'Share Tech Mono',monospace;
+    --display:'Orbitron',sans-serif;
   }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  html,body{width:100%;height:100%;background:var(--void);color:var(--white);
+    font-family:var(--mono);overflow:hidden;touch-action:none;}
 
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  /* ── BOOT ── */
+  #boot{position:fixed;inset:0;z-index:999;background:var(--void);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:18px;transition:opacity 0.8s ease;}
+  #boot.hidden{opacity:0;pointer-events:none;}
+  .boot-logo{font-family:var(--display);font-size:clamp(1.4rem,5vw,2.4rem);
+    font-weight:900;letter-spacing:0.12em;
+    background:linear-gradient(135deg,var(--cyan),var(--magenta));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;text-align:center;}
+  .boot-sub{font-size:0.72rem;letter-spacing:0.3em;color:rgba(255,255,255,0.35);text-transform:uppercase;}
+  .boot-bar-wrap{width:min(320px,80vw);height:3px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden;}
+  .boot-bar{height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--magenta));
+    border-radius:2px;animation:bootProgress 1.8s ease forwards;}
+  @keyframes bootProgress{to{width:100%;}}
+  .boot-status{font-size:0.65rem;color:var(--cyan);letter-spacing:0.2em;opacity:0.7;
+    animation:blinkText 0.6s step-end infinite alternate;}
+  @keyframes blinkText{from{opacity:0.7;}to{opacity:0.2;}}
 
-  html, body {
-    width: 100%; height: 100%;
-    background: var(--void);
-    color: var(--white);
-    font-family: var(--mono);
-    overflow: hidden;
-    touch-action: none;
-  }
+  /* ── APP ── */
+  #app{width:100%;height:100%;display:flex;flex-direction:column;background:var(--deep);}
 
-  /* ═══════════════════════════════════════
-     BOOT SCREEN
-  ═══════════════════════════════════════ */
-  #boot {
-    position: fixed; inset: 0; z-index: 999;
-    background: var(--void);
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    gap: 18px;
-    transition: opacity 0.8s ease;
-  }
-  #boot.hidden { opacity: 0; pointer-events: none; }
-  .boot-logo {
-    font-family: var(--display);
-    font-size: clamp(1.4rem, 5vw, 2.4rem);
-    font-weight: 900;
-    letter-spacing: 0.12em;
-    background: linear-gradient(135deg, var(--cyan), var(--magenta));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-    text-align: center;
-  }
-  .boot-sub {
-    font-size: 0.72rem;
-    letter-spacing: 0.3em;
-    color: rgba(255,255,255,0.35);
-    text-transform: uppercase;
-  }
-  .boot-bar-wrap {
-    width: min(320px, 80vw);
-    height: 3px;
-    background: rgba(255,255,255,0.08);
-    border-radius: 2px;
-    overflow: hidden;
-  }
-  .boot-bar {
-    height: 100%;
-    width: 0%;
-    background: linear-gradient(90deg, var(--cyan), var(--magenta));
-    border-radius: 2px;
-    animation: bootProgress 1.8s ease forwards;
-  }
-  @keyframes bootProgress { to { width: 100%; } }
-  .boot-status {
-    font-size: 0.65rem;
-    color: var(--cyan);
-    letter-spacing: 0.2em;
-    opacity: 0.7;
-    animation: blinkText 0.6s step-end infinite alternate;
-  }
-  @keyframes blinkText { from { opacity: 0.7; } to { opacity: 0.2; } }
+  /* ── HUD TOP ── */
+  #hud-top{position:absolute;top:0;left:0;right:0;z-index:50;
+    display:flex;align-items:center;justify-content:space-between;padding:10px 14px;
+    background:linear-gradient(to bottom,rgba(0,0,0,0.75) 0%,transparent 100%);pointer-events:none;}
+  .hud-left{display:flex;flex-direction:column;gap:4px;}
+  .hud-logo{font-family:var(--display);font-size:0.62rem;font-weight:700;letter-spacing:0.25em;
+    background:linear-gradient(90deg,var(--cyan),var(--magenta));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+  #clock{font-size:0.65rem;color:rgba(255,255,255,0.5);letter-spacing:0.1em;}
+  .hud-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+  #res-badge{font-size:0.6rem;letter-spacing:0.15em;color:var(--cyan);
+    border:1px solid rgba(0,229,255,0.3);padding:1px 6px;border-radius:3px;}
+  #storage-note{font-size:0.55rem;color:rgba(255,255,255,0.3);letter-spacing:0.08em;}
 
-  /* ═══════════════════════════════════════
-     MAIN APP
-  ═══════════════════════════════════════ */
-  #app {
-    width: 100%; height: 100%;
-    display: flex; flex-direction: column;
-    background: var(--deep);
-  }
-
-  /* ── TOP HUD ── */
-  #hud-top {
-    position: absolute; top: 0; left: 0; right: 0; z-index: 50;
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 10px 14px;
-    background: linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, transparent 100%);
-    pointer-events: none;
-  }
-  .hud-left { display: flex; flex-direction: column; gap: 4px; }
-  .hud-logo {
-    font-family: var(--display);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.25em;
-    background: linear-gradient(90deg, var(--cyan), var(--magenta));
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-  }
-  #clock { font-size: 0.65rem; color: rgba(255,255,255,0.5); letter-spacing: 0.1em; }
-  .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-  #res-badge {
-    font-size: 0.6rem; letter-spacing: 0.15em;
-    color: var(--cyan); border: 1px solid rgba(0,229,255,0.3);
-    padding: 1px 6px; border-radius: 3px;
-  }
-  #storage-note {
-    font-size: 0.55rem; color: rgba(255,255,255,0.3);
-    letter-spacing: 0.08em;
-  }
-
-  /* ── REC INDICATOR ── */
-  #rec-indicator {
-    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-    z-index: 51;
-    display: flex; align-items: center; gap: 6px;
-    background: rgba(0,0,0,0.6); border: 1px solid rgba(255,23,68,0.4);
-    padding: 3px 10px; border-radius: 20px;
-    opacity: 0; transition: opacity 0.3s;
-    pointer-events: none;
-  }
-  #rec-indicator.active { opacity: 1; }
-  .rec-dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    background: var(--red-rec);
-    box-shadow: 0 0 8px var(--red-rec);
-    animation: recPulse 1s ease-in-out infinite;
-  }
-  @keyframes recPulse { 0%,100%{opacity:1;} 50%{opacity:0.2;} }
-  .rec-label { font-size: 0.6rem; color: var(--red-rec); letter-spacing: 0.2em; font-weight: 700; }
-  #rec-timer { font-size: 0.6rem; color: rgba(255,255,255,0.7); margin-left: 4px; }
+  /* ── REC ── */
+  #rec-indicator{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:51;
+    display:flex;align-items:center;gap:6px;background:rgba(0,0,0,0.6);
+    border:1px solid rgba(255,23,68,0.4);padding:3px 10px;border-radius:20px;
+    opacity:0;transition:opacity 0.3s;pointer-events:none;}
+  #rec-indicator.active{opacity:1;}
+  .rec-dot{width:8px;height:8px;border-radius:50%;background:var(--red-rec);
+    box-shadow:0 0 8px var(--red-rec);animation:recPulse 1s ease-in-out infinite;}
+  @keyframes recPulse{0%,100%{opacity:1;}50%{opacity:0.2;}}
+  .rec-label{font-size:0.6rem;color:var(--red-rec);letter-spacing:0.2em;font-weight:700;}
+  #rec-timer{font-size:0.6rem;color:rgba(255,255,255,0.7);margin-left:4px;}
 
   /* ── VIEWFINDER ── */
-  #viewfinder-wrap {
-    position: relative;
-    flex: 1;
-    overflow: hidden;
-    cursor: grab;
-    user-select: none;
-  }
-  #viewfinder-wrap.swiping { cursor: grabbing; }
+  #viewfinder-wrap{position:relative;flex:1;overflow:hidden;cursor:grab;user-select:none;}
+  #viewfinder-wrap.swiping{cursor:grabbing;}
+  #video{width:100%;height:100%;object-fit:cover;display:block;transform-origin:center center;}
+  #fx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+    opacity:0;transition:opacity 0.4s;}
+  #fx-canvas.active{opacity:1;}
 
-  #video {
-    width: 100%; height: 100%;
-    object-fit: cover;
-    display: block;
-    transform-origin: center center;
-  }
+  /* Corners */
+  .corner{position:absolute;width:22px;height:22px;pointer-events:none;z-index:10;}
+  .corner.tl{top:10px;left:10px;} .corner.tr{top:10px;right:10px;transform:scaleX(-1);}
+  .corner.bl{bottom:10px;left:10px;transform:scaleY(-1);}
+  .corner.br{bottom:10px;right:10px;transform:scale(-1);}
 
-  /* Effect overlay canvas (for dicyanin, kirlian, thermal etc.) */
-  #fx-canvas {
-    position: absolute; inset: 0;
-    width: 100%; height: 100%;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.4s;
-  }
-  #fx-canvas.active { opacity: 1; }
+  /* ── FILTER TAG ── */
+  #filter-tag{position:absolute;top:52px;left:14px;z-index:52;
+    display:flex;flex-direction:column;gap:2px;pointer-events:none;}
+  #filter-name{font-family:var(--display);font-size:0.7rem;font-weight:700;
+    letter-spacing:0.18em;padding:3px 10px;border-radius:4px;
+    transition:all 0.3s ease;text-shadow:0 0 12px currentColor;}
+  #filter-desc{font-size:0.52rem;letter-spacing:0.1em;color:rgba(255,255,255,0.45);padding-left:4px;}
 
-  /* Corner brackets */
-  .corner {
-    position: absolute; width: 22px; height: 22px;
-    pointer-events: none; z-index: 10;
-  }
-  .corner svg { width: 100%; height: 100%; }
-  .corner.tl { top: 10px; left: 10px; }
-  .corner.tr { top: 10px; right: 10px; transform: scaleX(-1); }
-  .corner.bl { bottom: 10px; left: 10px; transform: scaleY(-1); }
-  .corner.br { bottom: 10px; right: 10px; transform: scale(-1); }
+  /* ── PARANORMAL BADGE ── */
+  #paranormal-badge{position:absolute;top:52px;right:14px;z-index:52;
+    display:flex;flex-direction:column;align-items:flex-end;gap:3px;
+    pointer-events:none;opacity:0;transition:opacity 0.3s;}
+  #paranormal-badge.visible{opacity:1;}
+  .para-alert{font-family:var(--display);font-size:0.58rem;font-weight:700;
+    letter-spacing:0.15em;color:#fff;background:rgba(224,64,251,0.85);
+    border:1px solid var(--magenta);padding:3px 8px;border-radius:4px;
+    box-shadow:0 0 16px var(--magenta);animation:flashAlert 0.5s ease-in-out infinite alternate;}
+  @keyframes flashAlert{from{box-shadow:0 0 8px var(--magenta);}to{box-shadow:0 0 24px var(--magenta),0 0 40px rgba(224,64,251,0.4);}}
+  .para-filter-name{font-size:0.52rem;color:rgba(255,255,255,0.6);letter-spacing:0.1em;}
 
-  /* ── FILTER NAME TAG ── */
-  #filter-tag {
-    position: absolute; top: 52px; left: 14px; z-index: 52;
-    display: flex; flex-direction: column; gap: 2px;
-    pointer-events: none;
-  }
-  #filter-name {
-    font-family: var(--display);
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.18em;
-    padding: 3px 10px;
-    border-radius: 4px;
-    transition: all 0.3s ease;
-    text-shadow: 0 0 12px currentColor;
-  }
-  #filter-desc {
-    font-size: 0.52rem;
-    letter-spacing: 0.1em;
-    color: rgba(255,255,255,0.45);
-    padding-left: 4px;
-  }
+  /* ── MOTION BADGE ── */
+  #motion-badge{position:absolute;bottom:160px;left:50%;transform:translateX(-50%);z-index:52;
+    background:rgba(255,171,0,0.15);border:1px solid var(--amber);color:var(--amber);
+    font-size:0.6rem;letter-spacing:0.2em;padding:4px 14px;border-radius:20px;
+    opacity:0;transition:opacity 0.3s;pointer-events:none;box-shadow:0 0 12px rgba(255,171,0,0.3);}
+  #motion-badge.active{opacity:1;}
 
-  /* ── PARANORMAL DETECTION BADGE ── */
-  #paranormal-badge {
-    position: absolute; top: 52px; right: 14px; z-index: 52;
-    display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
-    pointer-events: none;
-    opacity: 0; transition: opacity 0.3s;
-  }
-  #paranormal-badge.visible { opacity: 1; }
-  .para-alert {
-    font-family: var(--display);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.15em;
-    color: #fff;
-    background: rgba(224,64,251,0.85);
-    border: 1px solid var(--magenta);
-    padding: 3px 8px; border-radius: 4px;
-    box-shadow: 0 0 16px var(--magenta);
-    animation: flashAlert 0.5s ease-in-out infinite alternate;
-  }
-  @keyframes flashAlert { from{box-shadow:0 0 8px var(--magenta);} to{box-shadow:0 0 24px var(--magenta), 0 0 40px rgba(224,64,251,0.4);} }
-  .para-filter-name {
-    font-size: 0.52rem; color: rgba(255,255,255,0.6);
-    letter-spacing: 0.1em;
-  }
+  /* ── SCAN LINE ── */
+  #scan-line{position:absolute;left:0;right:0;height:2px;
+    background:linear-gradient(90deg,transparent,var(--cyan),var(--magenta),transparent);
+    pointer-events:none;z-index:53;opacity:0;
+    box-shadow:0 0 10px var(--cyan),0 0 20px var(--magenta);}
+  #scan-line.active{opacity:0.8;animation:scanMove 2s linear infinite;}
+  @keyframes scanMove{0%{top:0%;}100%{top:100%;}}
 
-  /* ── MOTION INDICATOR ── */
-  #motion-badge {
-    position: absolute; bottom: 160px; left: 50%;
-    transform: translateX(-50%);
-    z-index: 52;
-    background: rgba(255,171,0,0.15);
-    border: 1px solid var(--amber);
-    color: var(--amber);
-    font-size: 0.6rem; letter-spacing: 0.2em;
-    padding: 4px 14px; border-radius: 20px;
-    opacity: 0; transition: opacity 0.3s;
-    pointer-events: none;
-    box-shadow: 0 0 12px rgba(255,171,0,0.3);
-  }
-  #motion-badge.active { opacity: 1; }
-
-  /* ── SCAN OVERLAY ── */
-  #scan-line {
-    position: absolute; left: 0; right: 0; height: 2px;
-    background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), transparent);
-    pointer-events: none; z-index: 53;
-    opacity: 0;
-    box-shadow: 0 0 10px var(--cyan), 0 0 20px var(--magenta);
-  }
-  #scan-line.active {
-    opacity: 0.8;
-    animation: scanMove 2s linear infinite;
-  }
-  @keyframes scanMove {
-    0% { top: 0%; }
-    100% { top: 100%; }
-  }
-
-  /* Swipe transition flash */
-  #swipe-flash {
-    position: absolute; inset: 0; z-index: 60;
-    background: white; opacity: 0; pointer-events: none;
-    transition: opacity 0.12s;
-  }
+  #swipe-flash{position:absolute;inset:0;z-index:60;background:white;opacity:0;pointer-events:none;transition:opacity 0.12s;}
 
   /* ── BOTTOM PANEL ── */
-  #bottom-panel {
-    position: relative; z-index: 40;
-    background: var(--panel);
-    border-top: 1px solid var(--border);
-    padding: 10px 14px 14px;
-    display: flex; flex-direction: column; gap: 10px;
-    backdrop-filter: blur(16px);
-  }
+  #bottom-panel{position:relative;z-index:40;background:var(--panel);
+    border-top:1px solid var(--border);padding:10px 14px 14px;
+    display:flex;flex-direction:column;gap:10px;backdrop-filter:blur(16px);}
 
-  /* Exposure row */
-  .exp-row {
-    display: flex; align-items: center; gap: 10px;
-  }
-  .exp-label {
-    font-size: 0.55rem; letter-spacing: 0.15em;
-    color: rgba(255,255,255,0.4); width: 28px;
-    text-transform: uppercase;
-  }
-  #exp-slider {
-    flex: 1; height: 3px; cursor: pointer;
-    -webkit-appearance: none; appearance: none;
-    background: rgba(255,255,255,0.12);
-    border-radius: 2px; outline: none;
-  }
-  #exp-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 14px; height: 14px; border-radius: 50%;
-    background: var(--cyan);
-    box-shadow: 0 0 8px var(--cyan);
-    cursor: pointer;
-  }
-  #exp-val {
-    font-size: 0.55rem; color: var(--cyan);
-    width: 32px; text-align: right;
-  }
+  .exp-row{display:flex;align-items:center;gap:10px;}
+  .exp-label{font-size:0.55rem;letter-spacing:0.15em;color:rgba(255,255,255,0.4);
+    width:28px;text-transform:uppercase;}
+  #exp-slider{flex:1;height:3px;cursor:pointer;-webkit-appearance:none;appearance:none;
+    background:rgba(255,255,255,0.12);border-radius:2px;outline:none;}
+  #exp-slider::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;
+    border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);cursor:pointer;}
+  #exp-val{font-size:0.55rem;color:var(--cyan);width:32px;text-align:right;}
 
-  /* Filter strip */
-  #filter-strip-wrap {
-    display: flex; align-items: center; gap: 6px;
-  }
-  #filter-strip {
-    display: flex; gap: 7px;
-    overflow-x: auto; flex: 1;
-    scrollbar-width: none; scroll-behavior: smooth;
-    padding: 3px 0;
-  }
-  #filter-strip::-webkit-scrollbar { display: none; }
-
-  .filter-pill {
-    flex-shrink: 0;
-    padding: 5px 11px;
-    border-radius: 20px;
-    font-size: 0.55rem;
-    letter-spacing: 0.1em;
-    font-family: var(--mono);
-    cursor: pointer;
-    border: 1px solid transparent;
-    transition: all 0.22s ease;
-    white-space: nowrap;
-    text-transform: uppercase;
-    position: relative;
-    overflow: hidden;
-  }
-  .filter-pill::after {
-    content: '';
-    position: absolute; inset: 0;
-    opacity: 0; transition: opacity 0.2s;
-    border-radius: inherit;
-  }
-  .filter-pill:hover::after { opacity: 0.15; background: white; }
-  .filter-pill.active { font-weight: 700; }
-
-  /* Resolution row */
-  .res-row {
-    display: flex; align-items: center; gap: 8px;
-  }
-  .res-label { font-size: 0.52rem; color: rgba(255,255,255,0.3); letter-spacing: 0.12em; }
-  .res-btn {
-    font-size: 0.52rem; padding: 2px 8px;
-    border-radius: 4px; cursor: pointer;
-    border: 1px solid rgba(255,255,255,0.15);
-    background: transparent; color: rgba(255,255,255,0.4);
-    font-family: var(--mono); letter-spacing: 0.1em;
-    transition: all 0.2s;
-  }
-  .res-btn.active {
-    border-color: var(--cyan); color: var(--cyan);
-    background: rgba(0,229,255,0.08);
-  }
+  #filter-strip{display:flex;gap:7px;overflow-x:auto;flex:1;
+    scrollbar-width:none;scroll-behavior:smooth;padding:3px 0;}
+  #filter-strip::-webkit-scrollbar{display:none;}
+  .filter-pill{flex-shrink:0;padding:5px 11px;border-radius:20px;font-size:0.55rem;
+    letter-spacing:0.1em;font-family:var(--mono);cursor:pointer;border:1px solid transparent;
+    transition:all 0.22s ease;white-space:nowrap;text-transform:uppercase;}
+  .filter-pill.active{font-weight:700;}
 
   /* ── CONTROLS ── */
-  #controls {
-    display: flex; align-items: center; justify-content: space-around;
-    gap: 8px;
-  }
+  #controls{display:flex;align-items:center;justify-content:space-around;gap:8px;}
+  .ctrl-btn{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;user-select:none;transition:transform 0.12s ease;}
+  .ctrl-btn:active{transform:scale(0.92);}
+  .ctrl-circle{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;
+    justify-content:center;font-size:1.3rem;transition:all 0.2s ease;position:relative;}
+  .ctrl-label{font-size:0.48rem;letter-spacing:0.18em;color:rgba(255,255,255,0.4);text-transform:uppercase;}
 
-  .ctrl-btn {
-    display: flex; flex-direction: column; align-items: center;
-    gap: 4px; cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    user-select: none;
-    transition: transform 0.12s ease;
-  }
-  .ctrl-btn:active { transform: scale(0.92); }
+  #btn-rec .ctrl-circle{background:radial-gradient(circle at 40% 35%,rgba(255,50,80,0.3),rgba(180,0,30,0.6));
+    border:2px solid var(--red-rec);}
+  #btn-rec.recording .ctrl-circle{animation:recRing 1.2s ease infinite;}
+  @keyframes recRing{0%,100%{box-shadow:0 0 0 0 rgba(255,23,68,0.4);}50%{box-shadow:0 0 0 10px rgba(255,23,68,0);}}
+  #btn-stop .ctrl-circle{background:rgba(30,30,40,0.8);border:2px solid rgba(255,255,255,0.15);}
+  #btn-snap .ctrl-circle{background:radial-gradient(circle at 40% 35%,rgba(0,229,255,0.2),rgba(0,100,150,0.4));
+    border:2px solid rgba(0,229,255,0.5);}
+  #btn-scan .ctrl-circle{background:radial-gradient(circle at 40% 35%,rgba(224,64,251,0.2),rgba(120,0,160,0.4));
+    border:2px solid rgba(224,64,251,0.5);}
+  #btn-scan.active .ctrl-circle{animation:scanGlow 1s ease infinite alternate;}
+  @keyframes scanGlow{from{box-shadow:0 0 8px rgba(224,64,251,0.4);}to{box-shadow:0 0 22px rgba(224,64,251,0.8);}}
+  #btn-motion .ctrl-circle{background:rgba(30,30,40,0.8);border:2px solid rgba(255,171,0,0.3);}
+  #btn-motion.active .ctrl-circle{border-color:var(--amber);box-shadow:0 0 12px rgba(255,171,0,0.4);
+    background:radial-gradient(circle at 40% 35%,rgba(255,171,0,0.2),rgba(120,80,0,0.3));}
 
-  .ctrl-circle {
-    width: 52px; height: 52px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 1.3rem;
-    transition: all 0.2s ease;
-    position: relative;
-  }
-  .ctrl-label {
-    font-size: 0.48rem; letter-spacing: 0.18em;
-    color: rgba(255,255,255,0.4); text-transform: uppercase;
-  }
+  /* ── TOAST ── */
+  #toast{position:fixed;bottom:170px;left:50%;transform:translateX(-50%) translateY(10px);
+    background:rgba(10,15,25,0.92);border:1px solid var(--border);color:var(--white);
+    font-size:0.65rem;letter-spacing:0.1em;padding:8px 18px;border-radius:24px;
+    white-space:nowrap;z-index:200;opacity:0;transition:all 0.3s ease;
+    backdrop-filter:blur(10px);pointer-events:none;}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
-  /* Record */
-  #btn-rec .ctrl-circle {
-    background: radial-gradient(circle at 40% 35%, rgba(255,50,80,0.3), rgba(180,0,30,0.6));
-    border: 2px solid var(--red-rec);
-    box-shadow: 0 0 0 0 rgba(255,23,68,0.4);
-  }
-  #btn-rec .ctrl-circle:hover { box-shadow: 0 0 16px rgba(255,23,68,0.6); }
-  #btn-rec.recording .ctrl-circle { box-shadow: 0 0 0 6px rgba(255,23,68,0.25); animation: recRing 1.2s ease infinite; }
-  @keyframes recRing { 0%,100%{box-shadow:0 0 0 0 rgba(255,23,68,0.4);} 50%{box-shadow:0 0 0 10px rgba(255,23,68,0);} }
+  /* ── SETTINGS ── */
+  #settings-panel{position:fixed;top:0;right:0;bottom:0;width:min(300px,88vw);
+    background:rgba(5,8,20,0.97);border-left:1px solid var(--border);z-index:300;
+    transform:translateX(100%);transition:transform 0.35s cubic-bezier(0.4,0,0.2,1);
+    display:flex;flex-direction:column;backdrop-filter:blur(20px);
+    padding:20px 18px;gap:16px;overflow-y:auto;}
+  #settings-panel.open{transform:translateX(0);}
+  .settings-title{font-family:var(--display);font-size:0.8rem;font-weight:700;
+    letter-spacing:0.2em;background:linear-gradient(90deg,var(--cyan),var(--magenta));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    display:flex;justify-content:space-between;align-items:center;}
+  .settings-close{-webkit-text-fill-color:rgba(255,255,255,0.4);font-size:1rem;cursor:pointer;font-family:var(--mono);}
+  .s-label{font-size:0.52rem;letter-spacing:0.2em;color:rgba(255,255,255,0.25);
+    text-transform:uppercase;margin-bottom:6px;margin-top:4px;}
+  .s-row{display:flex;align-items:center;justify-content:space-between;
+    padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.05);
+    font-size:0.62rem;color:rgba(255,255,255,0.7);letter-spacing:0.08em;}
+  .s-row:last-child{border-bottom:none;}
+  .res-btn{font-size:0.52rem;padding:2px 8px;border-radius:4px;cursor:pointer;
+    border:1px solid rgba(255,255,255,0.15);background:transparent;color:rgba(255,255,255,0.4);
+    font-family:var(--mono);letter-spacing:0.1em;transition:all 0.2s;}
+  .res-btn.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,229,255,0.08);}
 
-  /* Stop */
-  #btn-stop .ctrl-circle {
-    background: rgba(30,30,40,0.8);
-    border: 2px solid rgba(255,255,255,0.15);
-  }
-  #btn-stop .ctrl-circle:hover { border-color: rgba(255,255,255,0.4); }
+  /* ── SAVE INDICATOR ── */
+  #save-indicator{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    z-index:200;background:rgba(0,0,0,0.85);border:1px solid var(--cyan);
+    border-radius:12px;padding:16px 24px;text-align:center;
+    display:flex;flex-direction:column;gap:8px;
+    opacity:0;transition:opacity 0.3s;pointer-events:none;}
+  #save-indicator.show{opacity:1;}
+  .save-icon{font-size:1.8rem;}
+  .save-text{font-size:0.65rem;letter-spacing:0.12em;color:var(--cyan);}
+  .save-path{font-size:0.52rem;color:rgba(255,255,255,0.4);letter-spacing:0.08em;}
 
-  /* Snap */
-  #btn-snap .ctrl-circle {
-    background: radial-gradient(circle at 40% 35%, rgba(0,229,255,0.2), rgba(0,100,150,0.4));
-    border: 2px solid rgba(0,229,255,0.5);
-  }
-  #btn-snap .ctrl-circle:hover { box-shadow: 0 0 14px rgba(0,229,255,0.4); }
+  /* ── NO CAM ── */
+  #no-cam{position:absolute;inset:0;z-index:55;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:12px;
+    background:rgba(5,8,16,0.9);text-align:center;padding:30px;}
+  .no-cam-icon{font-size:3rem;opacity:0.4;}
+  .no-cam-text{font-size:0.7rem;color:rgba(255,255,255,0.5);letter-spacing:0.1em;line-height:1.7;}
+  #retry-btn{font-family:var(--mono);font-size:0.62rem;letter-spacing:0.15em;
+    text-transform:uppercase;padding:8px 20px;border-radius:6px;
+    border:1px solid var(--cyan);color:var(--cyan);background:rgba(0,229,255,0.08);
+    cursor:pointer;transition:all 0.2s;}
 
-  /* Scan */
-  #btn-scan .ctrl-circle {
-    background: radial-gradient(circle at 40% 35%, rgba(224,64,251,0.2), rgba(120,0,160,0.4));
-    border: 2px solid rgba(224,64,251,0.5);
+  #grid-overlay{position:absolute;inset:0;pointer-events:none;z-index:9;opacity:0;
+    transition:opacity 0.3s;
+    background-image:linear-gradient(rgba(255,255,255,0.07) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,255,255,0.07) 1px,transparent 1px);
+    background-size:40px 40px;}
+  #grid-overlay.active{opacity:1;}
+  #vignette{position:absolute;inset:0;pointer-events:none;z-index:8;
+    background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,0.6) 100%);}
+  #gear-btn{position:absolute;bottom:14px;right:14px;z-index:51;width:36px;height:36px;
+    border-radius:50%;background:rgba(10,15,25,0.7);border:1px solid var(--border);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1rem;
+    backdrop-filter:blur(8px);transition:all 0.2s;-webkit-tap-highlight-color:transparent;}
+  #scan-countdown{position:absolute;bottom:160px;right:14px;z-index:52;
+    font-family:var(--display);font-size:0.6rem;font-weight:700;color:var(--magenta);
+    letter-spacing:0.15em;background:rgba(0,0,0,0.6);border:1px solid rgba(224,64,251,0.3);
+    padding:2px 8px;border-radius:4px;opacity:0;transition:opacity 0.3s;pointer-events:none;}
+  #scan-countdown.active{opacity:1;}
+  #dimmer{position:fixed;inset:0;z-index:290;background:rgba(0,0,0,0.5);
+    opacity:0;pointer-events:none;transition:opacity 0.3s;}
+  #dimmer.active{opacity:1;pointer-events:all;}
+  #para-flash{position:absolute;inset:0;pointer-events:none;z-index:54;
+    border:3px solid transparent;opacity:0;transition:opacity 0.15s;}
+  #para-flash.active{opacity:1;animation:paraFlashAnim 0.5s ease-in-out infinite alternate;}
+  @keyframes paraFlashAnim{
+    from{border-color:rgba(224,64,251,0.3);box-shadow:inset 0 0 30px rgba(224,64,251,0.1);}
+    to{border-color:rgba(224,64,251,0.9);box-shadow:inset 0 0 60px rgba(224,64,251,0.35);}
   }
-  #btn-scan.active .ctrl-circle {
-    box-shadow: 0 0 14px rgba(224,64,251,0.6);
-    animation: scanGlow 1s ease infinite alternate;
-  }
-  @keyframes scanGlow { from{box-shadow:0 0 8px rgba(224,64,251,0.4);} to{box-shadow:0 0 22px rgba(224,64,251,0.8);} }
+  #motion-badge{position:absolute;bottom:160px;left:50%;transform:translateX(-50%);z-index:52;
+    background:rgba(255,171,0,0.15);border:1px solid var(--amber);color:var(--amber);
+    font-size:0.6rem;letter-spacing:0.2em;padding:4px 14px;border-radius:20px;
+    opacity:0;transition:opacity 0.3s;pointer-events:none;}
+  #motion-badge.active{opacity:1;}
 
-  /* Motion toggle */
-  #btn-motion .ctrl-circle {
-    background: rgba(30,30,40,0.8);
-    border: 2px solid rgba(255,171,0,0.3);
-  }
-  #btn-motion.active .ctrl-circle {
-    border-color: var(--amber);
-    box-shadow: 0 0 12px rgba(255,171,0,0.4);
-    background: radial-gradient(circle at 40% 35%, rgba(255,171,0,0.2), rgba(120,80,0,0.3));
-  }
+  /* ── ENTITY DIRECTION ARROW ── */
+  #entity-arrow{position:absolute;top:50%;left:50%;z-index:56;
+    width:60px;height:60px;margin:-30px 0 0 -30px;
+    display:flex;flex-direction:column;align-items:center;
+    opacity:0;pointer-events:none;
+    transition:opacity 0.3s ease;
+    transform-origin:30px 30px;}
+  #entity-arrow.visible{opacity:1;animation:arrowPulse 0.9s ease-in-out infinite;}
+  @keyframes arrowPulse{0%,100%{filter:drop-shadow(0 0 6px var(--magenta));}50%{filter:drop-shadow(0 0 16px var(--magenta));}}
+  #arrow-svg{width:46px;height:46px;}
+  #arrow-svg polygon{fill:var(--magenta);stroke:#fff;stroke-width:1.5;stroke-opacity:0.6;}
+  #entity-arrow-label{font-family:var(--display);font-size:0.5rem;font-weight:700;
+    letter-spacing:0.2em;color:var(--magenta);text-shadow:0 0 8px var(--magenta);
+    margin-top:2px;background:rgba(0,0,0,0.5);padding:1px 6px;border-radius:3px;}
 
-  /* ── TOAST NOTIFICATION ── */
-  #toast {
-    position: fixed; bottom: 170px; left: 50%;
-    transform: translateX(-50%) translateY(10px);
-    background: rgba(10,15,25,0.92);
-    border: 1px solid var(--border);
-    color: var(--white);
-    font-size: 0.65rem; letter-spacing: 0.1em;
-    padding: 8px 18px; border-radius: 24px;
-    white-space: nowrap; z-index: 200;
-    opacity: 0; transition: all 0.3s ease;
-    backdrop-filter: blur(10px);
-    pointer-events: none;
-  }
-  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-  /* ── SETTINGS PANEL ── */
-  #settings-panel {
-    position: fixed; top: 0; right: 0; bottom: 0;
-    width: min(300px, 88vw);
-    background: rgba(5,8,20,0.97);
-    border-left: 1px solid var(--border);
-    z-index: 300;
-    transform: translateX(100%);
-    transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
-    display: flex; flex-direction: column;
-    backdrop-filter: blur(20px);
-    padding: 20px 18px;
-    gap: 18px;
-    overflow-y: auto;
-  }
-  #settings-panel.open { transform: translateX(0); }
-
-  .settings-title {
-    font-family: var(--display);
-    font-size: 0.8rem; font-weight: 700;
-    letter-spacing: 0.2em;
-    background: linear-gradient(90deg, var(--cyan), var(--magenta));
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    display: flex; justify-content: space-between; align-items: center;
-  }
-  .settings-close {
-    -webkit-text-fill-color: rgba(255,255,255,0.4);
-    font-size: 1rem; cursor: pointer;
-    font-family: var(--mono);
-    transition: color 0.2s;
-  }
-  .settings-close:hover { -webkit-text-fill-color: white; }
-
-  .settings-section-label {
-    font-size: 0.52rem; letter-spacing: 0.2em;
-    color: rgba(255,255,255,0.25); text-transform: uppercase;
-    margin-bottom: 8px;
-  }
-  .settings-row {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 8px 0;
-    border-bottom: 1px solid rgba(255,255,255,0.05);
-    font-size: 0.62rem; color: rgba(255,255,255,0.7);
-    letter-spacing: 0.08em;
-  }
-  .settings-row:last-child { border-bottom: none; }
-
-  /* ── NO CAMERA MESSAGE ── */
-  #no-cam {
-    position: absolute; inset: 0; z-index: 55;
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    gap: 12px;
-    background: rgba(5,8,16,0.9);
-    text-align: center; padding: 30px;
-  }
-  .no-cam-icon { font-size: 3rem; opacity: 0.4; }
-  .no-cam-text { font-size: 0.7rem; color: rgba(255,255,255,0.5); letter-spacing: 0.1em; line-height: 1.7; }
-  #retry-btn {
-    font-family: var(--mono); font-size: 0.62rem;
-    letter-spacing: 0.15em; text-transform: uppercase;
-    padding: 8px 20px; border-radius: 6px;
-    border: 1px solid var(--cyan); color: var(--cyan);
-    background: rgba(0,229,255,0.08); cursor: pointer;
-    transition: all 0.2s;
-  }
-  #retry-btn:hover { background: rgba(0,229,255,0.18); }
-
-  /* Grid overlay for B&W Grid */
-  #grid-overlay {
-    position: absolute; inset: 0; pointer-events: none; z-index: 9;
-    opacity: 0; transition: opacity 0.3s;
-    background-image:
-      linear-gradient(rgba(255,255,255,0.07) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,0.07) 1px, transparent 1px);
-    background-size: 40px 40px;
-  }
-  #grid-overlay.active { opacity: 1; }
-
-  /* Vignette */
-  #vignette {
-    position: absolute; inset: 0; pointer-events: none; z-index: 8;
-    background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.6) 100%);
-  }
-
-  /* ── SETTINGS GEAR ── */
-  #gear-btn {
-    position: absolute; bottom: 14px; right: 14px; z-index: 51;
-    width: 36px; height: 36px; border-radius: 50%;
-    background: rgba(10,15,25,0.7);
-    border: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer; font-size: 1rem;
-    backdrop-filter: blur(8px);
-    transition: all 0.2s;
-    -webkit-tap-highlight-color: transparent;
-  }
-  #gear-btn:hover { border-color: var(--cyan); box-shadow: 0 0 10px rgba(0,229,255,0.3); }
-
-  /* Scan countdown badge */
-  #scan-countdown {
-    position: absolute; bottom: 160px; right: 14px; z-index: 52;
-    font-family: var(--display); font-size: 0.6rem; font-weight: 700;
-    color: var(--magenta); letter-spacing: 0.15em;
-    background: rgba(0,0,0,0.6); border: 1px solid rgba(224,64,251,0.3);
-    padding: 2px 8px; border-radius: 4px;
-    opacity: 0; transition: opacity 0.3s; pointer-events: none;
-  }
-  #scan-countdown.active { opacity: 1; }
-
-  /* Dimmer overlay for settings */
-  #dimmer {
-    position: fixed; inset: 0; z-index: 290;
-    background: rgba(0,0,0,0.5);
-    opacity: 0; pointer-events: none;
-    transition: opacity 0.3s;
-  }
-  #dimmer.active { opacity: 1; pointer-events: all; }
-
-  /* Paranormal flash on screen edge */
-  #para-flash {
-    position: absolute; inset: 0; pointer-events: none; z-index: 54;
-    border: 3px solid transparent;
-    border-radius: 0;
-    opacity: 0; transition: opacity 0.15s;
-  }
-  #para-flash.active {
-    opacity: 1;
-    animation: paraFlashAnim 0.5s ease-in-out infinite alternate;
-  }
-  @keyframes paraFlashAnim {
-    from { border-color: rgba(224,64,251,0.3); box-shadow: inset 0 0 30px rgba(224,64,251,0.1); }
-    to   { border-color: rgba(224,64,251,0.9); box-shadow: inset 0 0 60px rgba(224,64,251,0.35); }
-  }
+  /* ── LOCK ON FILTER BUTTON ── */
+  #btn-lock-filter{position:absolute;bottom:200px;left:50%;transform:translateX(-50%) translateY(8px);
+    z-index:57;display:flex;align-items:center;gap:7px;
+    background:rgba(224,64,251,0.18);border:1.5px solid var(--magenta);
+    color:#fff;font-family:var(--mono);font-size:0.58rem;letter-spacing:0.12em;
+    padding:8px 16px;border-radius:24px;cursor:pointer;
+    box-shadow:0 0 18px rgba(224,64,251,0.45);
+    opacity:0;pointer-events:none;transition:all 0.3s ease;
+    -webkit-tap-highlight-color:transparent;}
+  #btn-lock-filter.visible{opacity:1;pointer-events:all;transform:translateX(-50%) translateY(0);}
+  #btn-lock-filter:active{transform:translateX(-50%) scale(0.95);}
+  #lock-icon{font-size:0.85rem;}
 </style>
 </head>
 <body>
 
-<!-- ══════════════════ BOOT SCREEN ══════════════════ -->
+<!-- BOOT -->
 <div id="boot">
   <div class="boot-logo">REALMS VIEW</div>
   <div class="boot-sub">Paranormal Detection System</div>
@@ -598,22 +314,16 @@
   <div class="boot-status">INITIALIZING SPECTRAL ARRAY...</div>
 </div>
 
-<!-- ══════════════════ TOAST ══════════════════ -->
 <div id="toast"></div>
-
-<!-- ══════════════════ DIMMER ══════════════════ -->
 <div id="dimmer"></div>
 
-<!-- ══════════════════ SETTINGS PANEL ══════════════════ -->
+<!-- SETTINGS -->
 <div id="settings-panel">
-  <div class="settings-title">
-    SETTINGS
-    <span class="settings-close" id="settings-close">✕</span>
-  </div>
+  <div class="settings-title">SETTINGS<span class="settings-close" id="settings-close">✕</span></div>
 
   <div>
-    <div class="settings-section-label">Resolution</div>
-    <div class="settings-row">
+    <div class="s-label">Resolution</div>
+    <div class="s-row">
       <span>Output quality</span>
       <div style="display:flex;gap:6px;">
         <button class="res-btn active" data-res="1920x1080">1080p</button>
@@ -623,67 +333,62 @@
   </div>
 
   <div>
-    <div class="settings-section-label">Detection</div>
-    <div class="settings-row">
-      <span>Motion sensitivity</span>
-      <input type="range" min="5" max="60" value="20" id="motion-sens"
-        style="width:90px;accent-color:var(--amber);">
+    <div class="s-label">Motion Detection</div>
+    <div class="s-row"><span>Sensitivity</span>
+      <input type="range" min="5" max="60" value="20" id="motion-sens" style="width:90px;accent-color:var(--amber);">
     </div>
-    <div class="settings-row">
-      <span>Paranormal threshold</span>
-      <input type="range" min="1" max="10" value="4" id="para-thresh"
-        style="width:90px;accent-color:var(--magenta);">
+    <div class="s-row"><span>Auto-record on motion</span>
+      <span id="auto-rec-state" style="color:var(--amber);font-size:0.6rem;cursor:pointer;letter-spacing:0.1em;">ON</span>
     </div>
-    <div class="settings-row">
-      <span>Auto-record on motion</span>
-      <span id="auto-rec-state" style="color:var(--amber);font-size:0.6rem;cursor:pointer;">ON</span>
+    <div class="s-row"><span>Auto-scan on motion</span>
+      <span id="auto-scan-state" style="color:var(--magenta);font-size:0.6rem;cursor:pointer;letter-spacing:0.1em;">ON</span>
     </div>
   </div>
 
   <div>
-    <div class="settings-section-label">Scan</div>
-    <div class="settings-row">
-      <span>Seconds per filter</span>
-      <input type="range" min="2" max="10" value="5" id="scan-interval-set"
-        style="width:90px;accent-color:var(--magenta);">
+    <div class="s-label">Paranormal</div>
+    <div class="s-row"><span>Detection threshold</span>
+      <input type="range" min="1" max="10" value="4" id="para-thresh" style="width:90px;accent-color:var(--magenta);">
     </div>
-    <div class="settings-row" id="scan-interval-val" style="color:var(--magenta);font-size:0.6rem;">5 sec</div>
   </div>
 
   <div>
-    <div class="settings-section-label">Save location</div>
-    <div class="settings-row">
-      <span>Folder name</span>
-      <span style="color:var(--cyan);font-size:0.6rem;">Camera Ghost</span>
+    <div class="s-label">Scan</div>
+    <div class="s-row"><span>Seconds per filter</span>
+      <span id="scan-interval-val" style="color:var(--magenta);font-size:0.6rem;">5s</span>
     </div>
-    <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
-      <span style="color:rgba(255,255,255,0.3);font-size:0.55rem;line-height:1.6;">
-        Files download to your browser's default download folder under "Camera Ghost/".
-        On mobile, check your Downloads or Files app.
+    <input type="range" min="2" max="10" value="5" id="scan-interval-set"
+      style="width:100%;accent-color:var(--magenta);margin-top:4px;">
+  </div>
+
+  <div>
+    <div class="s-label">Save Location</div>
+    <div class="s-row"><span>Folder</span><span style="color:var(--cyan);font-size:0.6rem;">DCIM / Camera Ghost</span></div>
+    <div class="s-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
+      <span style="color:rgba(255,255,255,0.3);font-size:0.55rem;line-height:1.7;">
+        On Android: files save to DCIM/Camera Ghost/ and appear in your Gallery.<br>
+        In browser: files download via your browser.
       </span>
     </div>
   </div>
 
   <div>
-    <div class="settings-section-label">About</div>
-    <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
+    <div class="s-label">About</div>
+    <div class="s-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
       <span style="color:rgba(255,255,255,0.3);font-size:0.55rem;line-height:1.8;">
-        REALMS VIEW v1.0<br>
-        19 spectral filter modes<br>
-        For entertainment purposes only.
+        REALMS VIEW v1.0<br>19 spectral filter modes<br>For entertainment purposes only.
       </span>
     </div>
   </div>
 </div>
 
-<!-- ══════════════════ MAIN APP ══════════════════ -->
+<!-- MAIN APP -->
 <div id="app">
-
-  <!-- VIEWFINDER -->
   <div id="viewfinder-wrap">
+
     <div id="no-cam">
       <div class="no-cam-icon">📷</div>
-      <div class="no-cam-text">Camera access required.<br>Please allow camera permission<br>and tap Retry.</div>
+      <div class="no-cam-text">Camera access required.<br>Allow camera permission and tap Retry.</div>
       <button id="retry-btn">RETRY</button>
     </div>
 
@@ -691,7 +396,6 @@
     <canvas id="fx-canvas"></canvas>
     <canvas id="motion-canvas" style="display:none;"></canvas>
 
-    <!-- HUD overlays -->
     <div id="hud-top">
       <div class="hud-left">
         <div class="hud-logo">REALMS VIEW</div>
@@ -699,7 +403,7 @@
       </div>
       <div class="hud-right">
         <div id="res-badge">1920×1080</div>
-        <div id="storage-note">📁 Camera Ghost</div>
+        <div id="storage-note">📁 DCIM/Camera Ghost</div>
       </div>
     </div>
 
@@ -719,6 +423,12 @@
       <div class="para-filter-name" id="para-filter-label"></div>
     </div>
 
+    <div id="save-indicator">
+      <div class="save-icon">💾</div>
+      <div class="save-text" id="save-text">SAVED</div>
+      <div class="save-path" id="save-path">DCIM/Camera Ghost/</div>
+    </div>
+
     <div id="motion-badge">⚡ MOTION DETECTED</div>
     <div id="scan-line"></div>
     <div id="scan-countdown"></div>
@@ -727,283 +437,131 @@
     <div id="para-flash"></div>
     <div id="swipe-flash"></div>
 
-    <!-- Corners -->
+    <!-- Entity direction arrow -->
+    <div id="entity-arrow">
+      <svg viewBox="0 0 60 60" id="arrow-svg">
+        <polygon points="30,6 50,40 35,40 35,54 25,54 25,40 10,40" />
+      </svg>
+      <div id="entity-arrow-label">ENTITY</div>
+    </div>
+
+    <!-- Lock-on-filter button (appears during scan when entity detected) -->
+    <div id="btn-lock-filter">
+      <span id="lock-icon">⏸</span>
+      <span id="lock-text">STOP ON THIS FILTER</span>
+    </div>
+
     <div class="corner tl"><svg viewBox="0 0 22 22" fill="none"><path d="M1 16V1h15" stroke="rgba(0,229,255,0.5)" stroke-width="1.5"/></svg></div>
     <div class="corner tr"><svg viewBox="0 0 22 22" fill="none"><path d="M1 16V1h15" stroke="rgba(0,229,255,0.5)" stroke-width="1.5"/></svg></div>
     <div class="corner bl"><svg viewBox="0 0 22 22" fill="none"><path d="M1 16V1h15" stroke="rgba(0,229,255,0.5)" stroke-width="1.5"/></svg></div>
     <div class="corner br"><svg viewBox="0 0 22 22" fill="none"><path d="M1 16V1h15" stroke="rgba(0,229,255,0.5)" stroke-width="1.5"/></svg></div>
-
-    <!-- Gear -->
     <div id="gear-btn" title="Settings">⚙</div>
   </div>
 
   <!-- BOTTOM PANEL -->
   <div id="bottom-panel">
-
-    <!-- Exposure -->
     <div class="exp-row">
       <span class="exp-label">EXP</span>
       <input type="range" id="exp-slider" min="0" max="200" value="100">
-      <span class="exp-val" id="exp-val">0</span>
+      <span id="exp-val">0</span>
     </div>
-
-    <!-- Filter strip -->
-    <div id="filter-strip-wrap">
-      <div id="filter-strip"></div>
-    </div>
-
-    <!-- Controls -->
+    <div id="filter-strip"></div>
     <div id="controls">
-      <div class="ctrl-btn" id="btn-motion" title="Toggle motion detection">
-        <div class="ctrl-circle">👁</div>
-        <span class="ctrl-label">MOTION</span>
+      <div class="ctrl-btn" id="btn-motion">
+        <div class="ctrl-circle">👁</div><span class="ctrl-label">MOTION</span>
       </div>
-      <div class="ctrl-btn" id="btn-rec" title="Start recording">
-        <div class="ctrl-circle">⏺</div>
-        <span class="ctrl-label">RECORD</span>
+      <div class="ctrl-btn" id="btn-rec">
+        <div class="ctrl-circle">⏺</div><span class="ctrl-label">RECORD</span>
       </div>
-      <div class="ctrl-btn" id="btn-stop" title="Stop recording">
-        <div class="ctrl-circle">⏹</div>
-        <span class="ctrl-label">STOP</span>
+      <div class="ctrl-btn" id="btn-stop">
+        <div class="ctrl-circle">⏹</div><span class="ctrl-label">STOP</span>
       </div>
-      <div class="ctrl-btn" id="btn-snap" title="Snapshot">
-        <div class="ctrl-circle">📷</div>
-        <span class="ctrl-label">SNAP</span>
+      <div class="ctrl-btn" id="btn-snap">
+        <div class="ctrl-circle">📷</div><span class="ctrl-label">SNAP</span>
       </div>
-      <div class="ctrl-btn" id="btn-scan" title="Auto scan all filters">
-        <div class="ctrl-circle">🔍</div>
-        <span class="ctrl-label">SCAN</span>
+      <div class="ctrl-btn" id="btn-scan">
+        <div class="ctrl-circle">🔍</div><span class="ctrl-label">SCAN</span>
       </div>
     </div>
-
   </div>
 </div>
 
 <script>
-/* ═══════════════════════════════════════════════════
-   REALMS VIEW — Ghost Camera Engine
-═══════════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════════════
+   REALMS VIEW — Ghost Camera Engine v1.0 (Capacitor)
+═══════════════════════════════════════════════════════ */
 
-// ── FILTER DEFINITIONS ──────────────────────────────
+// ── CAPACITOR PLUGIN IMPORT ──────────────────────────
+// These resolve at runtime inside the Capacitor Android shell
+let CapFilesystem = null;
+let CapToast = null;
+let CapHaptics = null;
+
+async function loadCapacitorPlugins() {
+  if (window.Capacitor) {
+    try {
+      const { Filesystem, Directory, Encoding } = await import('./capacitor-plugins/filesystem.js').catch(()=>({}));
+      const { Toast } = await import('./capacitor-plugins/toast.js').catch(()=>({}));
+      if (Filesystem) CapFilesystem = { Filesystem, Directory, Encoding };
+      if (Toast) CapToast = Toast;
+    } catch(e) {}
+
+    // Fallback: try global Capacitor object (v4 style)
+    try {
+      if (window.Capacitor.Plugins) {
+        CapFilesystem = window.Capacitor.Plugins.Filesystem;
+        CapToast = window.Capacitor.Plugins.Toast;
+        CapHaptics = window.Capacitor.Plugins.Haptics;
+      }
+    } catch(e) {}
+  }
+}
+
+// ── FILTERS ─────────────────────────────────────────
 const FILTERS = [
-  {
-    id: 'normal',
-    name: 'NORMAL',
-    desc: 'Passthrough — no spectral shift',
-    color: '#f0f4ff',
-    bg: 'rgba(240,244,255,0.12)',
-    css: (exp) => `brightness(${exp})`,
-    canvas: false,
-    paranormalSensitivity: 0,
-  },
-  {
-    id: 'inverted',
-    name: 'INVERTED',
-    desc: 'Full spectrum inversion',
-    color: '#ffffff',
-    bg: 'rgba(255,255,255,0.1)',
-    css: (exp) => `invert(100%) brightness(${exp})`,
-    canvas: false,
-    paranormalSensitivity: 1,
-  },
-  {
-    id: 'blue',
-    name: 'BLUE SHIFT',
-    desc: 'Cold-spectrum entity layer',
-    color: '#40c4ff',
-    bg: 'rgba(64,196,255,0.12)',
-    css: (exp) => `sepia(100%) hue-rotate(180deg) saturate(300%) brightness(${exp})`,
-    canvas: false,
-    paranormalSensitivity: 2,
-  },
-  {
-    id: 'uv',
-    name: 'UV',
-    desc: 'Ultraviolet 365nm band',
-    color: '#ce93d8',
-    bg: 'rgba(206,147,216,0.12)',
-    css: (exp) => `hue-rotate(260deg) saturate(400%) brightness(${exp * 0.85}) contrast(1.4)`,
-    canvas: false,
-    paranormalSensitivity: 3,
-  },
-  {
-    id: 'dog',
-    name: 'DOG SIGHT',
-    desc: 'Dichromatic — blue/yellow only',
-    color: '#f9a825',
-    bg: 'rgba(249,168,37,0.12)',
-    css: (exp) => `saturate(60%) sepia(30%) hue-rotate(20deg) brightness(${exp})`,
-    canvas: false,
-    paranormalSensitivity: 1,
-  },
-  {
-    id: 'xray',
-    name: 'X-RAY',
-    desc: 'Bone-density penetration view',
-    color: '#e0f7fa',
-    bg: 'rgba(224,247,250,0.08)',
-    css: (exp) => `invert(100%) contrast(2.5) brightness(${exp * 0.8}) grayscale(100%)`,
-    canvas: false,
-    paranormalSensitivity: 2,
-  },
-  {
-    id: 'gamma',
-    name: 'GAMMA RAY',
-    desc: 'High-energy phosphor emission',
-    color: '#76ff03',
-    bg: 'rgba(118,255,3,0.1)',
-    css: (exp) => `grayscale(100%) invert(100%) sepia(100%) hue-rotate(85deg) saturate(900%) brightness(${exp * 0.7}) contrast(1.8)`,
-    canvas: false,
-    paranormalSensitivity: 3,
-  },
-  {
-    id: 'ultraviolet',
-    name: 'ULTRAVIOLET',
-    desc: 'Deep UV aura resonance band',
-    color: '#ea80fc',
-    bg: 'rgba(234,128,252,0.12)',
-    css: (exp) => `hue-rotate(270deg) saturate(600%) brightness(${exp * 0.75}) contrast(1.6)`,
-    canvas: false,
-    paranormalSensitivity: 4,
-  },
-  {
-    id: 'dicyanin',
-    name: 'DICYANIN',
-    desc: 'Cyan-magenta aura dye — spectral veil',
-    color: '#e040fb',
-    bg: 'rgba(224,64,251,0.15)',
-    css: (exp) => `hue-rotate(280deg) saturate(500%) brightness(${exp * 0.9}) contrast(1.5)`,
-    canvas: 'dicyanin',
-    paranormalSensitivity: 5,
-  },
-  {
-    id: 'quartz',
-    name: 'QUARTZ',
-    desc: 'Prismatic crystal diffraction',
-    color: '#b3e5fc',
-    bg: 'rgba(179,229,252,0.1)',
-    css: (exp) => `hue-rotate(0deg) saturate(200%) brightness(${exp}) contrast(1.2)`,
-    canvas: 'quartz',
-    paranormalSensitivity: 3,
-  },
-  {
-    id: 'nightvision',
-    name: 'NIGHT VISION',
-    desc: 'Gen-3 intensified low-light',
-    color: '#39ff14',
-    bg: 'rgba(57,255,20,0.1)',
-    css: (exp) => `grayscale(100%) sepia(100%) hue-rotate(90deg) saturate(700%) brightness(${exp * 1.3}) contrast(1.4)`,
-    canvas: 'nightvision',
-    paranormalSensitivity: 2,
-  },
-  {
-    id: 'obsidian',
-    name: 'OBSIDIAN',
-    desc: 'Dark mirror — deep indigo shimmer',
-    color: '#7c4dff',
-    bg: 'rgba(124,77,255,0.12)',
-    css: (exp) => `hue-rotate(230deg) saturate(200%) brightness(${exp * 0.6}) contrast(2)`,
-    canvas: false,
-    paranormalSensitivity: 3,
-  },
-  {
-    id: 'amethyst',
-    name: 'AMETHYST',
-    desc: 'Violet crystal resonance field',
-    color: '#b39ddb',
-    bg: 'rgba(179,157,219,0.12)',
-    css: (exp) => `hue-rotate(250deg) saturate(350%) brightness(${exp * 0.85}) contrast(1.3)`,
-    canvas: 'amethyst',
-    paranormalSensitivity: 4,
-  },
-  {
-    id: 'kirlian',
-    name: 'KIRLIAN AURA',
-    desc: 'Bio-electric corona discharge',
-    color: '#00e5ff',
-    bg: 'rgba(0,229,255,0.1)',
-    css: (exp) => `brightness(${exp * 0.5}) contrast(3) saturate(0%) invert(100%)`,
-    canvas: 'kirlian',
-    paranormalSensitivity: 5,
-  },
-  {
-    id: 'infrared',
-    name: 'INFRARED',
-    desc: '850nm near-infrared thermal',
-    color: '#ff6d00',
-    bg: 'rgba(255,109,0,0.12)',
-    css: (exp) => `sepia(100%) hue-rotate(0deg) saturate(400%) brightness(${exp}) contrast(1.3)`,
-    canvas: false,
-    paranormalSensitivity: 3,
-  },
-  {
-    id: 'thermal',
-    name: 'THERMAL',
-    desc: 'FLIR false-colour heat map',
-    color: '#ff1744',
-    bg: 'rgba(255,23,68,0.12)',
-    css: (exp) => `saturate(0%) brightness(${exp * 1.1}) contrast(1.5)`,
-    canvas: 'thermal',
-    paranormalSensitivity: 4,
-  },
-  {
-    id: 'owleye',
-    name: 'OWL EYE',
-    desc: 'Wide-field low-light amplified',
-    color: '#ffe57f',
-    bg: 'rgba(255,229,127,0.1)',
-    css: (exp) => `brightness(${exp * 1.6}) contrast(1.1) saturate(80%)`,
-    canvas: 'owleye',
-    paranormalSensitivity: 2,
-  },
-  {
-    id: 'cateye',
-    name: 'CAT EYE',
-    desc: 'Tapetum slit-pupil night vision',
-    color: '#69f0ae',
-    bg: 'rgba(105,240,174,0.1)',
-    css: (exp) => `brightness(${exp * 1.4}) saturate(120%) hue-rotate(110deg) contrast(1.2)`,
-    canvas: 'cateye',
-    paranormalSensitivity: 2,
-  },
-  {
-    id: 'bwgrid',
-    name: 'B&W GRID',
-    desc: 'Old-format scan-line monochrome',
-    color: '#9e9e9e',
-    bg: 'rgba(158,158,158,0.08)',
-    css: (exp) => `grayscale(100%) brightness(${exp}) contrast(1.1)`,
-    canvas: false,
-    grid: true,
-    paranormalSensitivity: 1,
-  },
+  { id:'normal',      name:'NORMAL',       desc:'Passthrough — no spectral shift',         color:'#f0f4ff', bg:'rgba(240,244,255,0.12)', css:e=>`brightness(${e})`,                                                            canvas:false, paranormalSensitivity:0 },
+  { id:'inverted',    name:'INVERTED',     desc:'Full spectrum inversion',                  color:'#ffffff', bg:'rgba(255,255,255,0.1)',   css:e=>`invert(100%) brightness(${e})`,                                              canvas:false, paranormalSensitivity:1 },
+  { id:'blue',        name:'BLUE SHIFT',   desc:'Cold-spectrum entity layer',               color:'#40c4ff', bg:'rgba(64,196,255,0.12)',   css:e=>`sepia(100%) hue-rotate(180deg) saturate(300%) brightness(${e})`,            canvas:false, paranormalSensitivity:2 },
+  { id:'uv',          name:'UV',           desc:'Ultraviolet 365nm band',                   color:'#ce93d8', bg:'rgba(206,147,216,0.12)',  css:e=>`hue-rotate(260deg) saturate(400%) brightness(${e*0.85}) contrast(1.4)`,    canvas:false, paranormalSensitivity:3 },
+  { id:'dog',         name:'DOG SIGHT',    desc:'Dichromatic — blue/yellow only',           color:'#f9a825', bg:'rgba(249,168,37,0.12)',   css:e=>`saturate(60%) sepia(30%) hue-rotate(20deg) brightness(${e})`,              canvas:false, paranormalSensitivity:1 },
+  { id:'xray',        name:'X-RAY',        desc:'Bone-density penetration view',            color:'#e0f7fa', bg:'rgba(224,247,250,0.08)',  css:e=>`invert(100%) contrast(2.5) brightness(${e*0.8}) grayscale(100%)`,          canvas:false, paranormalSensitivity:2 },
+  { id:'gamma',       name:'GAMMA RAY',    desc:'High-energy phosphor emission',            color:'#76ff03', bg:'rgba(118,255,3,0.1)',     css:e=>`grayscale(100%) invert(100%) sepia(100%) hue-rotate(85deg) saturate(900%) brightness(${e*0.7}) contrast(1.8)`, canvas:false, paranormalSensitivity:3 },
+  { id:'ultraviolet', name:'ULTRAVIOLET',  desc:'Deep UV aura resonance band',              color:'#ea80fc', bg:'rgba(234,128,252,0.12)',  css:e=>`hue-rotate(270deg) saturate(600%) brightness(${e*0.75}) contrast(1.6)`,   canvas:false, paranormalSensitivity:4 },
+  { id:'dicyanin',    name:'DICYANIN',     desc:'Cyan-magenta aura dye — spectral veil',   color:'#e040fb', bg:'rgba(224,64,251,0.15)',   css:e=>`hue-rotate(280deg) saturate(500%) brightness(${e*0.9}) contrast(1.5)`,    canvas:'dicyanin',    paranormalSensitivity:5 },
+  { id:'quartz',      name:'QUARTZ',       desc:'Prismatic crystal diffraction',            color:'#b3e5fc', bg:'rgba(179,229,252,0.1)',   css:e=>`saturate(200%) brightness(${e}) contrast(1.2)`,                            canvas:'quartz',      paranormalSensitivity:3 },
+  { id:'nightvision', name:'NIGHT VISION', desc:'Gen-3 intensified low-light',              color:'#39ff14', bg:'rgba(57,255,20,0.1)',     css:e=>`grayscale(100%) sepia(100%) hue-rotate(90deg) saturate(700%) brightness(${e*1.3}) contrast(1.4)`, canvas:'nightvision', paranormalSensitivity:2 },
+  { id:'obsidian',    name:'OBSIDIAN',     desc:'Dark mirror — deep indigo shimmer',        color:'#7c4dff', bg:'rgba(124,77,255,0.12)',   css:e=>`hue-rotate(230deg) saturate(200%) brightness(${e*0.6}) contrast(2)`,      canvas:false, paranormalSensitivity:3 },
+  { id:'amethyst',    name:'AMETHYST',     desc:'Violet crystal resonance field',           color:'#b39ddb', bg:'rgba(179,157,219,0.12)',  css:e=>`hue-rotate(250deg) saturate(350%) brightness(${e*0.85}) contrast(1.3)`,  canvas:'amethyst',    paranormalSensitivity:4 },
+  { id:'kirlian',     name:'KIRLIAN AURA', desc:'Bio-electric corona discharge',            color:'#00e5ff', bg:'rgba(0,229,255,0.1)',     css:e=>`brightness(${e*0.5}) contrast(3) saturate(0%) invert(100%)`,              canvas:'kirlian',     paranormalSensitivity:5 },
+  { id:'infrared',    name:'INFRARED',     desc:'850nm near-infrared thermal',              color:'#ff6d00', bg:'rgba(255,109,0,0.12)',    css:e=>`sepia(100%) saturate(400%) brightness(${e}) contrast(1.3)`,               canvas:false, paranormalSensitivity:3 },
+  { id:'thermal',     name:'THERMAL',      desc:'FLIR false-colour heat map',               color:'#ff1744', bg:'rgba(255,23,68,0.12)',    css:e=>`saturate(0%) brightness(${e*1.1}) contrast(1.5)`,                          canvas:'thermal',     paranormalSensitivity:4 },
+  { id:'owleye',      name:'OWL EYE',      desc:'Wide-field low-light amplified',           color:'#ffe57f', bg:'rgba(255,229,127,0.1)',   css:e=>`brightness(${e*1.6}) contrast(1.1) saturate(80%)`,                        canvas:'owleye',      paranormalSensitivity:2 },
+  { id:'cateye',      name:'CAT EYE',      desc:'Tapetum slit-pupil night vision',          color:'#69f0ae', bg:'rgba(105,240,174,0.1)',   css:e=>`brightness(${e*1.4}) saturate(120%) hue-rotate(110deg) contrast(1.2)`,    canvas:'cateye',      paranormalSensitivity:2 },
+  { id:'bwgrid',      name:'B&W GRID',     desc:'Old-format scan-line monochrome',          color:'#9e9e9e', bg:'rgba(158,158,158,0.08)',  css:e=>`grayscale(100%) brightness(${e}) contrast(1.1)`,                          canvas:false, grid:true, paranormalSensitivity:1 },
 ];
 
 // ── STATE ────────────────────────────────────────────
-let currentFilterIdx = 0;
-let exposure = 1.0;
-let isRecording = false;
-let mediaRecorder = null;
-let recordedChunks = [];
-let recStartTime = null;
-let recTimerInterval = null;
-let motionEnabled = false;
-let autoRecordOnMotion = true;
-let scanActive = false;
-let scanInterval = null;
-let scanSeconds = 5;
-let scanCountdown = 0;
+let currentFilterIdx = 0, exposure = 1.0;
+let isRecording = false, mediaRecorder = null, recordedChunks = [];
+let recStartTime = null, recTimerInterval = null;
+let motionEnabled = false, autoRecordOnMotion = true, autoScanOnMotion = true;
+let scanActive = false, scanSeconds = 5, scanCountdown = 0;
 let scanCountdownTimer = null;
-let stream = null;
-let motionSensitivity = 20;
-let paranormalThreshold = 4;
-let motionCooldown = false;
-let paranormalCooldown = false;
-let fxAnimFrame = null;
+let stream = null, motionSensitivity = 20, paranormalThreshold = 4;
+let motionCooldown = false, paranormalCooldown = false;
+let prevFrameData = null, motionLoopId = null, fxAnimFrame = null;
 let resW = 1920, resH = 1080;
-let prevFrameData = null;
 
-// ── DOM REFS ─────────────────────────────────────────
+// ── RECORDING COMPOSITE CANVAS (bakes active filter into output) ──
+let recordCanvas = null, recordCtx = null, recordStream = null;
+let recordLoopId = null;
+
+// ── ENTITY DIRECTION / LOCK STATE ──
+let entityActive = false;
+let entityLockedFilter = null;     // when set, scan stops cycling and holds this filter
+let entityWaveRegion = null;       // {x,y} in 0-1 normalized viewfinder coords
+
+// ── DOM ──────────────────────────────────────────────
 const video       = document.getElementById('video');
 const fxCanvas    = document.getElementById('fx-canvas');
 const fxCtx       = fxCanvas.getContext('2d');
@@ -1013,7 +571,7 @@ const filterStrip = document.getElementById('filter-strip');
 const filterName  = document.getElementById('filter-name');
 const filterDesc  = document.getElementById('filter-desc');
 const recInd      = document.getElementById('rec-indicator');
-const recTimer    = document.getElementById('rec-timer');
+const recTimerEl  = document.getElementById('rec-timer');
 const motionBadge = document.getElementById('motion-badge');
 const scanLine    = document.getElementById('scan-line');
 const scanCntEl   = document.getElementById('scan-countdown');
@@ -1027,311 +585,343 @@ const toast       = document.getElementById('toast');
 const boot        = document.getElementById('boot');
 const noCam       = document.getElementById('no-cam');
 const swipeFlash  = document.getElementById('swipe-flash');
-const clock       = document.getElementById('clock');
+const clockEl     = document.getElementById('clock');
 const resBadge    = document.getElementById('res-badge');
+const saveInd     = document.getElementById('save-indicator');
+const saveText    = document.getElementById('save-text');
+const savePath    = document.getElementById('save-path');
+const entityArrow = document.getElementById('entity-arrow');
+const lockBtn     = document.getElementById('btn-lock-filter');
 
-// ── BOOT SEQUENCE ────────────────────────────────────
-setTimeout(() => {
+// ── BOOT ─────────────────────────────────────────────
+setTimeout(async () => {
+  await loadCapacitorPlugins();
   boot.classList.add('hidden');
-  setTimeout(() => { boot.style.display = 'none'; initCamera(); }, 800);
+  setTimeout(() => { boot.style.display='none'; initCamera(); }, 800);
 }, 2200);
 
-// ── CLOCK ────────────────────────────────────────────
-setInterval(() => {
-  const n = new Date();
-  clock.textContent = n.toTimeString().slice(0,8);
-}, 1000);
+// ── CLOCK ─────────────────────────────────────────────
+setInterval(() => { clockEl.textContent = new Date().toTimeString().slice(0,8); }, 1000);
 
-// ── CAMERA INIT ──────────────────────────────────────
+// ── CAMERA ───────────────────────────────────────────
 async function initCamera() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: resW }, height: { ideal: resH }, facingMode: 'environment' },
-      audio: true
+      video:{ width:{ideal:resW}, height:{ideal:resH}, facingMode:'environment' },
+      audio:true
     });
     video.srcObject = stream;
     noCam.style.display = 'none';
     video.addEventListener('loadedmetadata', () => {
       fxCanvas.width  = video.videoWidth  || resW;
       fxCanvas.height = video.videoHeight || resH;
-      motionCvs.width  = 160;
-      motionCvs.height = 90;
-      applyFilter();
-      startFxLoop();
+      motionCvs.width = 160; motionCvs.height = 90;
+      applyFilter(); startFxLoop();
     });
     showToast('Camera ready');
-  } catch(e) {
-    noCam.style.display = 'flex';
-    showToast('Camera access denied');
-  }
+  } catch(e) { noCam.style.display='flex'; showToast('Camera access denied'); }
 }
 document.getElementById('retry-btn').onclick = initCamera;
 
-// ── BUILD FILTER STRIP ───────────────────────────────
-FILTERS.forEach((f, i) => {
+// ── FILTER STRIP ─────────────────────────────────────
+FILTERS.forEach((f,i) => {
   const pill = document.createElement('div');
-  pill.className = 'filter-pill' + (i === 0 ? ' active' : '');
+  pill.className = 'filter-pill' + (i===0?' active':'');
   pill.textContent = f.name;
   pill.style.color = f.color;
   pill.style.background = f.bg;
-  pill.style.borderColor = i === 0 ? f.color : 'transparent';
+  pill.style.borderColor = i===0 ? f.color : 'transparent';
   pill.dataset.idx = i;
   pill.onclick = () => switchFilter(i);
   filterStrip.appendChild(pill);
 });
 
-// ── SWITCH FILTER ────────────────────────────────────
 function switchFilter(idx, noFlash) {
   currentFilterIdx = ((idx % FILTERS.length) + FILTERS.length) % FILTERS.length;
   const f = FILTERS[currentFilterIdx];
-
-  // Update pills
-  document.querySelectorAll('.filter-pill').forEach((p, i) => {
+  document.querySelectorAll('.filter-pill').forEach((p,i) => {
     const fi = FILTERS[i];
-    p.classList.toggle('active', i === currentFilterIdx);
-    p.style.borderColor = i === currentFilterIdx ? fi.color : 'transparent';
-    if (i === currentFilterIdx) p.scrollIntoView({ behavior:'smooth', block:'nearest', inline:'center' });
+    p.classList.toggle('active', i===currentFilterIdx);
+    p.style.borderColor = i===currentFilterIdx ? fi.color : 'transparent';
+    if (i===currentFilterIdx) p.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
   });
-
   filterName.textContent = f.name;
   filterName.style.color = f.color;
   filterName.style.background = f.bg;
   filterDesc.textContent = f.desc;
-
   gridOverlay.classList.toggle('active', !!f.grid);
   applyFilter();
-
-  if (!noFlash) {
-    swipeFlash.style.opacity = '0.25';
-    setTimeout(() => { swipeFlash.style.opacity = '0'; }, 120);
-  }
+  if (!noFlash) { swipeFlash.style.opacity='0.25'; setTimeout(()=>{swipeFlash.style.opacity='0';},120); }
 }
 
-// ── APPLY CSS FILTER + EXPOSURE ──────────────────────
 function applyFilter() {
   const f = FILTERS[currentFilterIdx];
-  const exp = exposure;
-  video.style.filter = f.css(exp);
+  video.style.filter = f.css(exposure);
   fxCanvas.classList.toggle('active', !!f.canvas);
 }
 
-// ── EXPOSURE SLIDER ──────────────────────────────────
+// ── EXPOSURE ─────────────────────────────────────────
 expSlider.oninput = function() {
   const v = parseInt(this.value);
   exposure = v / 100;
-  const db = (v - 100);
-  expVal.textContent = (db >= 0 ? '+' : '') + db;
+  const db = v - 100;
+  expVal.textContent = (db>=0?'+':'')+db;
   applyFilter();
 };
 expSlider.dispatchEvent(new Event('input'));
 
-// ── FX CANVAS LOOP (dicyanin, kirlian, thermal, etc.) ──
+// ── FX CANVAS LOOP ────────────────────────────────────
 function startFxLoop() {
   function loop() {
     fxAnimFrame = requestAnimationFrame(loop);
     const f = FILTERS[currentFilterIdx];
     if (!f.canvas || !video.videoWidth) return;
-
-    fxCanvas.width  = video.videoWidth;
-    fxCanvas.height = video.videoHeight;
-    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
-
-    // Draw video frame
-    fxCtx.drawImage(video, 0, 0, fxCanvas.width, fxCanvas.height);
-
-    const w = fxCanvas.width, h = fxCanvas.height;
-    const imgData = fxCtx.getImageData(0, 0, w, h);
+    fxCanvas.width = video.videoWidth; fxCanvas.height = video.videoHeight;
+    fxCtx.clearRect(0,0,fxCanvas.width,fxCanvas.height);
+    fxCtx.drawImage(video,0,0,fxCanvas.width,fxCanvas.height);
+    const w=fxCanvas.width, h=fxCanvas.height;
+    const imgData = fxCtx.getImageData(0,0,w,h);
     const d = imgData.data;
-
-    if (f.canvas === 'dicyanin') applyDicyanin(d, w, h, fxCtx, exposure);
-    else if (f.canvas === 'thermal') applyThermal(d, w, h, exposure);
-    else if (f.canvas === 'kirlian') applyKirlian(d, w, h, fxCtx, exposure);
-    else if (f.canvas === 'nightvision') applyNightVision(d, w, h, exposure);
-    else if (f.canvas === 'amethyst') applyAmethyst(d, w, h, exposure);
-    else if (f.canvas === 'quartz') applyQuartz(d, w, h, exposure);
-    else if (f.canvas === 'owleye') applyOwlEye(d, w, h, exposure);
-    else if (f.canvas === 'cateye') applyCatEye(d, w, h, fxCtx, exposure);
-
-    if (f.canvas !== 'kirlian' && f.canvas !== 'cateye') {
-      fxCtx.putImageData(imgData, 0, 0);
-    }
+    if      (f.canvas==='dicyanin')   applyDicyanin(d,w,h,fxCtx,exposure);
+    else if (f.canvas==='thermal')    applyThermal(d,w,h,exposure);
+    else if (f.canvas==='kirlian')    applyKirlian(d,w,h,fxCtx,exposure);
+    else if (f.canvas==='nightvision')applyNightVision(d,w,h,exposure);
+    else if (f.canvas==='amethyst')   applyAmethyst(d,w,h,exposure);
+    else if (f.canvas==='quartz')     applyQuartz(d,w,h,exposure);
+    else if (f.canvas==='owleye')     applyOwlEye(d,w,h,exposure);
+    else if (f.canvas==='cateye')     applyCatEye(d,w,h,fxCtx,exposure);
+    if (f.canvas!=='kirlian' && f.canvas!=='cateye') fxCtx.putImageData(imgData,0,0);
   }
   loop();
 }
 
-// DICYANIN — cyan/magenta aura split + chromatic glow
-function applyDicyanin(d, w, h, ctx, exp) {
-  const t = Date.now() / 1000;
-  for (let i = 0; i < d.length; i += 4) {
-    let r = d[i], g = d[i+1], b = d[i+2];
-    // Skin/warm tone: push magenta aura
-    const warm = (r > 100 && r > g * 1.1);
-    // Chromatic aberration shift
-    const shift = Math.sin(t * 2 + i * 0.0001) * 4;
-    const nr = warm ? Math.min(255, r * 1.6 * exp) : Math.min(255, b * 0.8 * exp);
-    const ng = Math.min(255, g * 0.4 * exp);
-    const nb = warm ? Math.min(255, b * 0.7 * exp) : Math.min(255, r * 0.3 + g * 0.8 * exp);
-    d[i]   = Math.min(255, nr + shift * (warm ? 30 : -10));
-    d[i+1] = ng;
-    d[i+2] = Math.min(255, nb + shift * 20);
-    // Boost: magenta hue shift
-    d[i]   = Math.min(255, d[i] * 1.2);
-    d[i+2] = Math.min(255, d[i+2] * 1.8);
-  }
-  // Aura bloom overlay
-  const t2 = Date.now() * 0.002;
-  const gr = ctx.createRadialGradient(w/2 + Math.sin(t2)*w*0.15, h/2 + Math.cos(t2)*h*0.1, 10, w/2, h/2, w*0.5);
-  gr.addColorStop(0, 'rgba(224,64,251,0.0)');
-  gr.addColorStop(0.5,'rgba(224,64,251,0.05)');
-  gr.addColorStop(1, 'rgba(0,229,255,0.12)');
-  // We'll apply after putImageData — just prep
-}
-
-// THERMAL — FLIR false-colour
-function applyThermal(d, w, h, exp) {
-  for (let i = 0; i < d.length; i += 4) {
-    const lum = (d[i]*0.299 + d[i+1]*0.587 + d[i+2]*0.114) / 255 * exp;
-    const cl = Math.min(1, lum);
-    // Iron-bow palette
-    d[i]   = Math.min(255, cl < 0.5 ? cl*2*255*0 : (cl-0.5)*2*255);
-    d[i+1] = Math.min(255, cl < 0.25 ? 0 : cl < 0.75 ? (cl-0.25)*2*255 : 255);
-    d[i+2] = Math.min(255, cl < 0.5 ? cl*2*255 : (1-cl)*2*255);
-    // Iron bow: low=black/blue, mid=purple/red, high=yellow/white
-    const r2 = Math.min(255, Math.pow(cl,0.7)*255);
-    const g2 = Math.min(255, Math.pow(cl,1.4)*255);
-    const b2 = Math.min(255, cl < 0.4 ? cl*2.5*255 : (1-cl)*1.3*255);
-    d[i]   = r2;
-    d[i+1] = g2;
-    d[i+2] = b2;
+function applyDicyanin(d,w,h,ctx,exp) {
+  const t=Date.now()/1000;
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i],g=d[i+1],b=d[i+2];
+    const warm=(r>100&&r>g*1.1);
+    const shift=Math.sin(t*2+i*0.0001)*4;
+    d[i]  =Math.min(255,warm?r*1.6*exp:b*0.8*exp+shift*(-10));
+    d[i+1]=Math.min(255,g*0.4*exp);
+    d[i+2]=Math.min(255,(warm?b*0.7*exp:r*0.3+g*0.8*exp)+shift*20);
+    d[i]  =Math.min(255,d[i]*1.2);
+    d[i+2]=Math.min(255,d[i+2]*1.8);
   }
 }
-
-// NIGHT VISION — green grain
-function applyNightVision(d, w, h, exp) {
-  for (let i = 0; i < d.length; i += 4) {
-    const lum = (d[i]*0.299 + d[i+1]*0.587 + d[i+2]*0.114) * exp;
-    const grain = (Math.random() - 0.5) * 18;
-    d[i]   = 0;
-    d[i+1] = Math.min(255, lum + grain);
-    d[i+2] = 0;
+function applyThermal(d,w,h,exp) {
+  for(let i=0;i<d.length;i+=4){
+    const cl=Math.min(1,(d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114)/255*exp);
+    d[i]  =Math.min(255,Math.pow(cl,0.7)*255);
+    d[i+1]=Math.min(255,Math.pow(cl,1.4)*255);
+    d[i+2]=Math.min(255,cl<0.4?cl*2.5*255:(1-cl)*1.3*255);
   }
 }
-
-// KIRLIAN — edge detection corona
-function applyKirlian(d, w, h, ctx, exp) {
-  const t = Date.now() * 0.003;
-  // Edge detection: sobel
-  const out = new Uint8ClampedArray(d.length);
-  for (let y = 1; y < h-1; y++) {
-    for (let x = 1; x < w-1; x++) {
-      const idx = (y*w+x)*4;
-      const getL = (ox,oy) => {
-        const ii = ((y+oy)*w+(x+ox))*4;
-        return d[ii]*0.3 + d[ii+1]*0.59 + d[ii+2]*0.11;
-      };
-      const gx = -getL(-1,-1)+getL(1,-1)-2*getL(-1,0)+2*getL(1,0)-getL(-1,1)+getL(1,1);
-      const gy = -getL(-1,-1)-2*getL(0,-1)-getL(1,-1)+getL(-1,1)+2*getL(0,1)+getL(1,1);
-      const mag = Math.min(255, Math.sqrt(gx*gx+gy*gy)*exp*1.5);
-      const pulse = 0.7 + 0.3*Math.sin(t + x*0.05 + y*0.05);
-      out[idx]   = mag * pulse * 0.1;
-      out[idx+1] = mag * pulse * 0.8;
-      out[idx+2] = mag * pulse;
-      out[idx+3] = 255;
+function applyNightVision(d,w,h,exp) {
+  for(let i=0;i<d.length;i+=4){
+    const lum=(d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114)*exp;
+    const grain=(Math.random()-0.5)*18;
+    d[i]=0; d[i+1]=Math.min(255,lum+grain); d[i+2]=0;
+  }
+}
+function applyKirlian(d,w,h,ctx,exp) {
+  const out=new Uint8ClampedArray(d.length);
+  const t=Date.now()*0.003;
+  for(let y=1;y<h-1;y++){
+    for(let x=1;x<w-1;x++){
+      const idx=(y*w+x)*4;
+      const gl=(ox,oy)=>{const ii=((y+oy)*w+(x+ox))*4;return d[ii]*0.3+d[ii+1]*0.59+d[ii+2]*0.11;};
+      const gx=-gl(-1,-1)+gl(1,-1)-2*gl(-1,0)+2*gl(1,0)-gl(-1,1)+gl(1,1);
+      const gy=-gl(-1,-1)-2*gl(0,-1)-gl(1,-1)+gl(-1,1)+2*gl(0,1)+gl(1,1);
+      const mag=Math.min(255,Math.sqrt(gx*gx+gy*gy)*exp*1.5);
+      const pulse=0.7+0.3*Math.sin(t+x*0.05+y*0.05);
+      out[idx]=mag*pulse*0.1; out[idx+1]=mag*pulse*0.8; out[idx+2]=mag*pulse; out[idx+3]=255;
     }
   }
-  const img2 = new ImageData(out, w, h);
-  ctx.putImageData(img2, 0, 0);
-  // Glow
-  ctx.globalCompositeOperation = 'screen';
-  ctx.filter = 'blur(4px)';
-  ctx.drawImage(ctx.canvas, 0, 0);
-  ctx.filter = 'none';
-  ctx.globalCompositeOperation = 'source-over';
+  ctx.putImageData(new ImageData(out,w,h),0,0);
 }
-
-// AMETHYST
-function applyAmethyst(d, w, h, exp) {
-  for (let i = 0; i < d.length; i += 4) {
-    const r = d[i], g = d[i+1], b = d[i+2];
-    d[i]   = Math.min(255, (r*0.5 + b*0.6) * exp);
-    d[i+1] = Math.min(255, g * 0.3 * exp);
-    d[i+2] = Math.min(255, (b*0.9 + r*0.4) * exp * 1.4);
+function applyAmethyst(d,w,h,exp) {
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i],g=d[i+1],b=d[i+2];
+    d[i]=Math.min(255,(r*0.5+b*0.6)*exp);
+    d[i+1]=Math.min(255,g*0.3*exp);
+    d[i+2]=Math.min(255,(b*0.9+r*0.4)*exp*1.4);
   }
 }
-
-// QUARTZ — rainbow prismatic
-function applyQuartz(d, w, h, exp) {
-  const t = Date.now() * 0.001;
-  for (let i = 0; i < d.length; i += 4) {
-    const x = (i/4) % w;
-    const y = Math.floor((i/4) / w);
-    const ang = (x/w + y/h + t) * Math.PI * 2;
-    d[i]   = Math.min(255, d[i]   * (1 + 0.4*Math.sin(ang))   * exp);
-    d[i+1] = Math.min(255, d[i+1] * (1 + 0.4*Math.sin(ang+2)) * exp);
-    d[i+2] = Math.min(255, d[i+2] * (1 + 0.4*Math.sin(ang+4)) * exp);
+function applyQuartz(d,w,h,exp) {
+  const t=Date.now()*0.001;
+  for(let i=0;i<d.length;i+=4){
+    const x=(i/4)%w, y=Math.floor((i/4)/w);
+    const ang=(x/w+y/h+t)*Math.PI*2;
+    d[i]  =Math.min(255,d[i]  *(1+0.4*Math.sin(ang))  *exp);
+    d[i+1]=Math.min(255,d[i+1]*(1+0.4*Math.sin(ang+2))*exp);
+    d[i+2]=Math.min(255,d[i+2]*(1+0.4*Math.sin(ang+4))*exp);
   }
 }
-
-// OWL EYE — amplified wide field
-function applyOwlEye(d, w, h, exp) {
-  for (let i = 0; i < d.length; i += 4) {
-    d[i]   = Math.min(255, d[i]   * 1.5 * exp);
-    d[i+1] = Math.min(255, d[i+1] * 1.4 * exp);
-    d[i+2] = Math.min(255, d[i+2] * 0.9 * exp);
+function applyOwlEye(d,w,h,exp) {
+  for(let i=0;i<d.length;i+=4){
+    d[i]  =Math.min(255,d[i]  *1.5*exp);
+    d[i+1]=Math.min(255,d[i+1]*1.4*exp);
+    d[i+2]=Math.min(255,d[i+2]*0.9*exp);
   }
 }
-
-// CAT EYE — slit pupil vignette + green boost
-function applyCatEye(d, w, h, ctx, exp) {
-  for (let i = 0; i < d.length; i += 4) {
-    d[i]   = Math.min(255, d[i]   * 0.7 * exp);
-    d[i+1] = Math.min(255, d[i+1] * 1.5 * exp);
-    d[i+2] = Math.min(255, d[i+2] * 0.8 * exp);
+function applyCatEye(d,w,h,ctx,exp) {
+  for(let i=0;i<d.length;i+=4){
+    d[i]  =Math.min(255,d[i]  *0.7*exp);
+    d[i+1]=Math.min(255,d[i+1]*1.5*exp);
+    d[i+2]=Math.min(255,d[i+2]*0.8*exp);
   }
-  ctx.putImageData(new ImageData(d, w, h), 0, 0);
-  // Slit pupil vignette
-  const gr = ctx.createRadialGradient(w/2,h/2,h*0.1, w/2,h/2,h*0.55);
-  gr.addColorStop(0,'rgba(0,0,0,0)');
-  gr.addColorStop(1,'rgba(0,0,0,0.75)');
-  ctx.fillStyle = gr;
-  ctx.fillRect(0,0,w,h);
-  // Horizontal slit clear
-  ctx.clearRect(0, h*0.38, w, h*0.24);
-  ctx.globalAlpha = 1;
+  ctx.putImageData(new ImageData(d,w,h),0,0);
+  const gr=ctx.createRadialGradient(w/2,h/2,h*0.1,w/2,h/2,h*0.55);
+  gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(0,0,0,0.75)');
+  ctx.fillStyle=gr; ctx.fillRect(0,0,w,h);
+  ctx.clearRect(0,h*0.38,w,h*0.24);
 }
 
-// ── SWIPE GESTURE ────────────────────────────────────
-let swipeStartX = null;
-let swipeStartY = null;
-const vf = document.getElementById('viewfinder-wrap');
-
-vf.addEventListener('pointerdown', (e) => {
-  swipeStartX = e.clientX; swipeStartY = e.clientY;
-  vf.classList.add('swiping');
-});
-vf.addEventListener('pointerup', (e) => {
+// ── SWIPE ─────────────────────────────────────────────
+let swipeStartX=null, swipeStartY=null;
+const vf=document.getElementById('viewfinder-wrap');
+vf.addEventListener('pointerdown',(e)=>{swipeStartX=e.clientX;swipeStartY=e.clientY;vf.classList.add('swiping');});
+vf.addEventListener('pointerup',(e)=>{
   vf.classList.remove('swiping');
-  if (swipeStartX === null) return;
-  const dx = e.clientX - swipeStartX;
-  const dy = e.clientY - swipeStartY;
-  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-    switchFilter(currentFilterIdx + (dx < 0 ? 1 : -1));
-  }
-  swipeStartX = null;
+  if(swipeStartX===null)return;
+  const dx=e.clientX-swipeStartX, dy=e.clientY-swipeStartY;
+  if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5) switchFilter(currentFilterIdx+(dx<0?1:-1));
+  swipeStartX=null;
 });
-vf.addEventListener('pointercancel', () => { vf.classList.remove('swiping'); swipeStartX = null; });
+vf.addEventListener('pointercancel',()=>{vf.classList.remove('swiping');swipeStartX=null;});
 
-// ── RECORD ──────────────────────────────────────────
+// ══════════════════════════════════════════════════════
+//  RECORD CANVAS PIPELINE
+//  Renders the SAME visual the user sees (CSS filter +
+//  canvas FX) into a hidden canvas, every frame, and
+//  records THAT canvas — so saved output always matches
+//  the on-screen effect exactly.
+// ══════════════════════════════════════════════════════
+function ensureRecordCanvas() {
+  if (recordCanvas) return;
+  recordCanvas = document.createElement('canvas');
+  recordCtx = recordCanvas.getContext('2d');
+}
+
+function startRecordRenderLoop() {
+  ensureRecordCanvas();
+  recordCanvas.width  = video.videoWidth  || resW;
+  recordCanvas.height = video.videoHeight || resH;
+
+  function frame() {
+    recordLoopId = requestAnimationFrame(frame);
+    if (!video.videoWidth) return;
+    if (recordCanvas.width !== video.videoWidth) {
+      recordCanvas.width = video.videoWidth;
+      recordCanvas.height = video.videoHeight;
+    }
+    const f = FILTERS[currentFilterIdx];
+
+    // 1. Draw camera frame with CSS-equivalent filter baked via canvas filter
+    recordCtx.filter = f.css(exposure);
+    recordCtx.drawImage(video, 0, 0, recordCanvas.width, recordCanvas.height);
+    recordCtx.filter = 'none';
+
+    // 2. If this filter has canvas-FX (dicyanin, thermal, kirlian, etc.),
+    //    composite the live fx-canvas (which already has the effect drawn)
+    //    on top, replacing the base frame so the math-based effect is captured.
+    if (f.canvas && fxCanvas.width > 0) {
+      recordCtx.clearRect(0, 0, recordCanvas.width, recordCanvas.height);
+      recordCtx.drawImage(fxCanvas, 0, 0, recordCanvas.width, recordCanvas.height);
+    }
+
+    // 3. Bake in grid overlay (B&W Grid filter)
+    if (f.grid) drawGridOnCtx(recordCtx, recordCanvas.width, recordCanvas.height);
+
+    // 4. Bake in filter name tag (so saved video/photo shows which filter found something)
+    drawNameTagOnCtx(recordCtx, recordCanvas.width, recordCanvas.height, f);
+
+    // 5. If an entity is currently flagged, bake the direction arrow + alert into output
+    if (entityActive && entityWaveRegion) {
+      drawEntityArrowOnCtx(recordCtx, recordCanvas.width, recordCanvas.height, entityWaveRegion, f);
+    }
+  }
+  frame();
+}
+
+function stopRecordRenderLoop() {
+  if (recordLoopId) cancelAnimationFrame(recordLoopId);
+  recordLoopId = null;
+}
+
+function drawGridOnCtx(ctx, w, h) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1;
+  const step = Math.max(20, Math.floor(w/24));
+  for (let x = 0; x < w; x += step) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+  for (let y = 0; y < h; y += step) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+  ctx.restore();
+}
+
+function drawNameTagOnCtx(ctx, w, h, f) {
+  const scale = w / 1080; // scale text relative to resolution
+  ctx.save();
+  ctx.font = `700 ${22*scale}px Orbitron, sans-serif`;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  const txt = f.name;
+  const metrics = ctx.measureText(txt);
+  ctx.fillRect(24*scale, 70*scale, metrics.width + 24*scale, 36*scale);
+  ctx.fillStyle = f.color;
+  ctx.shadowColor = f.color;
+  ctx.shadowBlur = 10*scale;
+  ctx.fillText(txt, 34*scale, 95*scale);
+  ctx.restore();
+}
+
+function drawEntityArrowOnCtx(ctx, w, h, region, f) {
+  const cx = region.x * w, cy = region.y * h;
+  const scale = w / 1080;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.shadowColor = '#e040fb';
+  ctx.shadowBlur = 16*scale;
+  ctx.fillStyle = '#e040fb';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.5*scale;
+  const s = 16*scale;
+  ctx.beginPath();
+  ctx.moveTo(0, -s);
+  ctx.lineTo(s*0.9, s*0.4);
+  ctx.lineTo(s*0.35, s*0.4);
+  ctx.lineTo(s*0.35, s*1.3);
+  ctx.lineTo(-s*0.35, s*1.3);
+  ctx.lineTo(-s*0.35, s*0.4);
+  ctx.lineTo(-s*0.9, s*0.4);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.font = `700 ${11*scale}px Share Tech Mono, monospace`;
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.fillText('ENTITY', 0, s*1.3 + 16*scale);
+  ctx.restore();
+}
+
+// ── RECORD CONTROLS ──────────────────────────────────
 document.getElementById('btn-rec').onclick = startRecording;
 document.getElementById('btn-stop').onclick = stopRecording;
 
 function startRecording() {
   if (isRecording || !stream) return;
   try {
+    ensureRecordCanvas();
+    startRecordRenderLoop();
+
+    // Capture audio from the original mic stream + video frames from our canvas
+    recordStream = recordCanvas.captureStream(30);
+    const audioTracks = stream.getAudioTracks();
+    audioTracks.forEach(t => recordStream.addTrack(t));
+
     recordedChunks = [];
-    const options = { mimeType: 'video/webm;codecs=vp9' };
-    try { mediaRecorder = new MediaRecorder(stream, options); }
-    catch(e) { mediaRecorder = new MediaRecorder(stream); }
+    let opts = { mimeType: 'video/webm;codecs=vp9' };
+    try { mediaRecorder = new MediaRecorder(recordStream, opts); }
+    catch(e) { mediaRecorder = new MediaRecorder(recordStream); }
 
     mediaRecorder.ondataavailable = (e) => { if (e.data.size) recordedChunks.push(e.data); };
     mediaRecorder.onstop = saveRecording;
@@ -1341,8 +931,12 @@ function startRecording() {
     recInd.classList.add('active');
     document.getElementById('btn-rec').classList.add('recording');
     recTimerInterval = setInterval(updateRecTimer, 1000);
-    showToast('Recording started');
-  } catch(e) { showToast('Recording not supported on this device'); }
+    showToast('Recording started — effect baked into output');
+    vibrate(50);
+  } catch(e) {
+    console.error(e);
+    showToast('Recording not supported on this device');
+  }
 }
 
 function stopRecording() {
@@ -1352,90 +946,171 @@ function stopRecording() {
   recInd.classList.remove('active');
   document.getElementById('btn-rec').classList.remove('recording');
   clearInterval(recTimerInterval);
-  recTimer.textContent = '00:00';
-  showToast('Recording saved to Camera Ghost');
+  recTimerEl.textContent = '00:00';
+  stopRecordRenderLoop();
+  vibrate([50,50,100]);
 }
 
 function updateRecTimer() {
   const s = Math.floor((Date.now() - recStartTime) / 1000);
-  const m = Math.floor(s / 60);
-  recTimer.textContent = String(m).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+  recTimerEl.textContent = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
 }
 
-function saveRecording() {
+async function saveRecording() {
   const blob = new Blob(recordedChunks, { type: 'video/webm' });
   const ts = new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
-  const fname = `Camera Ghost/${FILTERS[currentFilterIdx].name.replace(/\s+/g,'_')}_${ts}.webm`;
-  downloadBlob(blob, fname);
+  const fname = `${FILTERS[currentFilterIdx].name.replace(/\s+/g,'_')}_${ts}.webm`;
+  await saveFile(blob, fname, 'Camera Ghost', 'video/webm');
 }
 
-// ── SNAP ─────────────────────────────────────────────
-document.getElementById('btn-snap').onclick = () => {
+// ── SNAP — now uses the SAME composited canvas as recording ──
+document.getElementById('btn-snap').onclick = async () => {
   if (!video.videoWidth) { showToast('No camera feed'); return; }
-  const c = document.createElement('canvas');
-  c.width = video.videoWidth; c.height = video.videoHeight;
-  const ctx2 = c.getContext('2d');
-  // Apply current CSS filter to snapshot via canvas filter
-  ctx2.filter = FILTERS[currentFilterIdx].css(exposure);
-  ctx2.drawImage(video, 0, 0);
-  // If canvas FX active, composite
-  if (FILTERS[currentFilterIdx].canvas && fxCanvas.width > 0) {
-    ctx2.filter = 'none';
-    ctx2.drawImage(fxCanvas, 0, 0);
+  vibrate(30);
+  swipeFlash.style.opacity = '1';
+  setTimeout(() => { swipeFlash.style.opacity = '0'; }, 120);
+
+  ensureRecordCanvas();
+  recordCanvas.width = video.videoWidth;
+  recordCanvas.height = video.videoHeight;
+  const f = FILTERS[currentFilterIdx];
+
+  recordCtx.filter = f.css(exposure);
+  recordCtx.drawImage(video, 0, 0, recordCanvas.width, recordCanvas.height);
+  recordCtx.filter = 'none';
+  if (f.canvas && fxCanvas.width > 0) {
+    recordCtx.clearRect(0,0,recordCanvas.width,recordCanvas.height);
+    recordCtx.drawImage(fxCanvas, 0, 0, recordCanvas.width, recordCanvas.height);
   }
-  c.toBlob(blob => {
+  if (f.grid) drawGridOnCtx(recordCtx, recordCanvas.width, recordCanvas.height);
+  drawNameTagOnCtx(recordCtx, recordCanvas.width, recordCanvas.height, f);
+  if (entityActive && entityWaveRegion) {
+    drawEntityArrowOnCtx(recordCtx, recordCanvas.width, recordCanvas.height, entityWaveRegion, f);
+  }
+
+  recordCanvas.toBlob(async blob => {
     const ts = new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
-    downloadBlob(blob, `Camera Ghost/SNAP_${FILTERS[currentFilterIdx].name.replace(/\s+/g,'_')}_${ts}.png`);
-    showToast('Snapshot saved to Camera Ghost');
-    // Flash
-    swipeFlash.style.opacity = '1';
-    setTimeout(() => { swipeFlash.style.opacity = '0'; }, 120);
-  }, 'image/png');
+    const fname = `SNAP_${f.name.replace(/\s+/g,'_')}_${ts}.jpg`;
+    await saveFile(blob, fname, 'Camera Ghost', 'image/jpeg');
+  }, 'image/jpeg', 0.95);
 };
 
-// ── DOWNLOAD HELPER ──────────────────────────────────
-function downloadBlob(blob, filename) {
+// ══════════════════════════════════════════════════════
+//  SAVE FILE — Android native OR browser fallback
+//  On Android: saves to DCIM/Camera Ghost/ (appears in Gallery)
+//  In browser: triggers download
+// ══════════════════════════════════════════════════════
+async function saveFile(blob, filename, folder, mimeType) {
+  const fullName = `${folder}/${filename}`;
+
+  // ── ANDROID / CAPACITOR PATH ──────────────────────
+  if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+    try {
+      const reader = new FileReader();
+      reader.readAsDataURL(blob);
+      reader.onloadend = async () => {
+        const base64 = reader.result.split(',')[1];
+
+        // Try Capacitor Filesystem plugin
+        const FS = window.Capacitor.Plugins.Filesystem;
+        if (FS) {
+          // Create folder if it doesn't exist
+          try {
+            await FS.mkdir({
+              path: `DCIM/${folder}`,
+              directory: 'EXTERNAL_STORAGE',
+              recursive: true
+            });
+          } catch(e) { /* folder may already exist */ }
+
+          await FS.writeFile({
+            path: `DCIM/${folder}/${filename}`,
+            data: base64,
+            directory: 'EXTERNAL_STORAGE',
+            recursive: true
+          });
+
+          showSaveIndicator(filename, `DCIM/${folder}/`);
+          showToast(`Saved → DCIM/${folder}/`);
+          vibrate([30,30,60]);
+        }
+      };
+      return;
+    } catch(e) {
+      console.warn('Capacitor save failed, using fallback:', e);
+    }
+  }
+
+  // ── BROWSER FALLBACK ─────────────────────────────
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
+  const a   = document.createElement('a');
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);
   a.click();
-  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 2000);
+  setTimeout(()=>{ document.body.removeChild(a); URL.revokeObjectURL(url); },2000);
+  showSaveIndicator(filename, `${folder}/`);
+  showToast(`Saved: ${filename}`);
+}
+
+function showSaveIndicator(name, path) {
+  saveText.textContent = name.includes('SNAP') ? 'PHOTO SAVED' : 'VIDEO SAVED';
+  savePath.textContent = path + name.slice(0,24) + (name.length>24?'...':'');
+  saveInd.classList.add('show');
+  setTimeout(()=>saveInd.classList.remove('show'), 2500);
+}
+
+// ── HAPTIC ────────────────────────────────────────────
+function vibrate(pattern) {
+  try {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics) {
+      window.Capacitor.Plugins.Haptics.vibrate();
+    } else if (navigator.vibrate) {
+      navigator.vibrate(pattern);
+    }
+  } catch(e) {}
 }
 
 // ── SCAN MODE ────────────────────────────────────────
 document.getElementById('btn-scan').onclick = toggleScan;
 
 function toggleScan() {
-  scanActive = !scanActive;
-  document.getElementById('btn-scan').classList.toggle('active', scanActive);
-  scanLine.classList.toggle('active', scanActive);
-  scanCntEl.classList.toggle('active', scanActive);
-  if (scanActive) {
-    showToast('SCAN active — auto-recording all filters');
-    if (!isRecording) startRecording();
+  scanActive=!scanActive;
+  document.getElementById('btn-scan').classList.toggle('active',scanActive);
+  scanLine.classList.toggle('active',scanActive);
+  scanCntEl.classList.toggle('active',scanActive);
+  if(scanActive){
+    showToast('SCAN — cycling all filters');
+    if(!isRecording) startRecording();
     runScanStep();
   } else {
-    clearInterval(scanInterval);
     clearInterval(scanCountdownTimer);
     scanCntEl.classList.remove('active');
+    entityLockedFilter = null;
+    paraBadge.classList.remove('visible');
+    paraFlash.classList.remove('active');
+    entityArrow.classList.remove('visible');
+    lockBtn.classList.remove('visible');
+    lockBtn.querySelector('#lock-icon').textContent = '⏸';
+    lockBtn.querySelector('#lock-text').textContent = 'STOP ON THIS FILTER';
+    entityActive = false;
     showToast('SCAN stopped');
   }
 }
 
 function runScanStep() {
+  if (entityLockedFilter !== null) return; // frozen — don't cycle while locked
   scanSeconds = parseInt(document.getElementById('scan-interval-set').value) || 5;
   scanCountdown = scanSeconds;
   updateScanCountdown();
   clearInterval(scanCountdownTimer);
-  clearInterval(scanInterval);
   scanCountdownTimer = setInterval(() => {
+    if (entityLockedFilter !== null) { clearInterval(scanCountdownTimer); return; }
     scanCountdown--;
     updateScanCountdown();
     if (scanCountdown <= 0) {
       clearInterval(scanCountdownTimer);
-      if (scanActive) {
+      if (scanActive && entityLockedFilter === null) {
         switchFilter((currentFilterIdx + 1) % FILTERS.length);
         checkParanormal();
         runScanStep();
@@ -1444,17 +1119,12 @@ function runScanStep() {
   }, 1000);
 }
 
-function updateScanCountdown() {
-  scanCntEl.textContent = `SCAN ${scanCountdown}s`;
-}
+function updateScanCountdown(){ scanCntEl.textContent=`SCAN ${scanCountdown}s`; }
 
-// ── PARANORMAL CHECK ──────────────────────────────────
-// During scan, if filter has high sensitivity score, simulate occasional "detections"
-// giving an entity flash. In a real device this would be correlated with EM/UV sensors.
+// ── PARANORMAL / ENTITY DETECTION ────────────────────
 function checkParanormal() {
   if (paranormalCooldown) return;
   const f = FILTERS[currentFilterIdx];
-  // Weighted random: higher sensitivity = more likely detection
   const roll = Math.random() * 10;
   if (roll < f.paranormalSensitivity * (paranormalThreshold / 5)) {
     triggerParanormal(f);
@@ -1463,138 +1133,183 @@ function checkParanormal() {
 
 function triggerParanormal(f) {
   paranormalCooldown = true;
+  entityActive = true;
+
+  // Pick a "wave-shape" region — biased toward center-ish but randomized,
+  // simulating where the anomaly silhouette was detected in frame.
+  entityWaveRegion = {
+    x: 0.25 + Math.random() * 0.5,
+    y: 0.25 + Math.random() * 0.45
+  };
+
+  pointArrowAt(entityWaveRegion);
+  entityArrow.classList.add('visible');
+
   paraBadge.classList.add('visible');
   paraLabel.textContent = `Detected via ${f.name}`;
   paraFlash.classList.add('active');
-  showToast(`⚠ ENTITY — ${f.name} filter active`);
+  vibrate([100,50,200]);
+  showToast(`⚠ ENTITY — ${f.name}`);
+
+  // Show the lock button ONLY while scan is active and recording —
+  // lets the user freeze the scan on this filter to keep recording it.
+  if (scanActive) {
+    lockBtn.classList.add('visible');
+  }
+
   setTimeout(() => {
+    // Auto-clear unless the user has locked this filter
+    if (!entityLockedFilter) {
+      paraBadge.classList.remove('visible');
+      paraFlash.classList.remove('active');
+      entityArrow.classList.remove('visible');
+      lockBtn.classList.remove('visible');
+      entityActive = false;
+      paranormalCooldown = false;
+    }
+  }, 4500);
+}
+
+function pointArrowAt(region) {
+  // region is normalized 0-1 over the viewfinder. Arrow stays centered
+  // but rotates to point toward the detected region from screen center.
+  const vfRect = vf.getBoundingClientRect();
+  const targetX = region.x * vfRect.width;
+  const targetY = region.y * vfRect.height;
+  const cx = vfRect.width / 2, cy = vfRect.height / 2;
+  const angle = Math.atan2(targetY - cy, targetX - cx) * (180/Math.PI) + 90;
+  entityArrow.style.transform = `rotate(${angle}deg)`;
+  // Nudge the whole arrow slightly toward target for a "directional" feel
+  const nudgeX = Math.max(-80, Math.min(80, (targetX - cx) * 0.25));
+  const nudgeY = Math.max(-80, Math.min(80, (targetY - cy) * 0.25));
+  entityArrow.style.marginLeft = (-30 + nudgeX) + 'px';
+  entityArrow.style.marginTop  = (-30 + nudgeY) + 'px';
+}
+
+// ── LOCK ON FILTER BUTTON ──────────────────────────────
+// When the entity wave/shape appears mid-scan, tapping this freezes
+// scan cycling on the CURRENT filter (the one that found it) so
+// recording continues capturing that exact effect without it
+// rotating away after 5 seconds.
+lockBtn.onclick = () => {
+  if (entityLockedFilter === null) {
+    entityLockedFilter = currentFilterIdx;
+    clearInterval(scanCountdownTimer);
+    scanCntEl.textContent = `LOCKED: ${FILTERS[currentFilterIdx].name}`;
+    lockBtn.querySelector('#lock-icon').textContent = '▶';
+    lockBtn.querySelector('#lock-text').textContent = 'RESUME SCAN';
+    showToast(`Locked on ${FILTERS[currentFilterIdx].name} — still recording`);
+    vibrate(40);
+  } else {
+    entityLockedFilter = null;
     paraBadge.classList.remove('visible');
     paraFlash.classList.remove('active');
+    entityArrow.classList.remove('visible');
+    lockBtn.classList.remove('visible');
+    lockBtn.querySelector('#lock-icon').textContent = '⏸';
+    lockBtn.querySelector('#lock-text').textContent = 'STOP ON THIS FILTER';
+    entityActive = false;
     paranormalCooldown = false;
-  }, 4000);
-}
+    if (scanActive) runScanStep();
+    showToast('Scan resumed');
+  }
+};
 
 // ── MOTION DETECTION ─────────────────────────────────
 document.getElementById('btn-motion').onclick = toggleMotion;
 
 function toggleMotion() {
-  motionEnabled = !motionEnabled;
-  document.getElementById('btn-motion').classList.toggle('active', motionEnabled);
-  showToast(motionEnabled ? 'Motion detector ON — auto-scan enabled' : 'Motion detector OFF');
-  if (motionEnabled) {
-    prevFrameData = null;
-    startMotionLoop();
-  }
+  motionEnabled=!motionEnabled;
+  document.getElementById('btn-motion').classList.toggle('active',motionEnabled);
+  showToast(motionEnabled?'Motion detector ON':'Motion detector OFF');
+  if(motionEnabled){ prevFrameData=null; startMotionLoop(); }
+  else { if(motionLoopId) cancelAnimationFrame(motionLoopId); }
 }
 
-let motionLoopId = null;
 function startMotionLoop() {
-  if (motionLoopId) cancelAnimationFrame(motionLoopId);
+  if(motionLoopId) cancelAnimationFrame(motionLoopId);
   function mLoop() {
-    if (!motionEnabled) return;
-    motionLoopId = requestAnimationFrame(mLoop);
-    if (!video.videoWidth) return;
-    motionCtx.drawImage(video, 0, 0, 160, 90);
-    const curr = motionCtx.getImageData(0, 0, 160, 90).data;
-    if (prevFrameData) {
-      let diff = 0;
-      for (let i = 0; i < curr.length; i += 4) {
-        diff += Math.abs(curr[i] - prevFrameData[i]) +
-                Math.abs(curr[i+1] - prevFrameData[i+1]) +
-                Math.abs(curr[i+2] - prevFrameData[i+2]);
-      }
-      const avg = diff / (curr.length / 4 * 3);
-      if (avg > motionSensitivity && !motionCooldown) {
-        onMotionDetected();
-      }
+    if(!motionEnabled)return;
+    motionLoopId=requestAnimationFrame(mLoop);
+    if(!video.videoWidth)return;
+    motionCtx.drawImage(video,0,0,160,90);
+    const curr=motionCtx.getImageData(0,0,160,90).data;
+    if(prevFrameData){
+      let diff=0;
+      for(let i=0;i<curr.length;i+=4)
+        diff+=Math.abs(curr[i]-prevFrameData[i])+Math.abs(curr[i+1]-prevFrameData[i+1])+Math.abs(curr[i+2]-prevFrameData[i+2]);
+      const avg=diff/(curr.length/4*3);
+      if(avg>motionSensitivity&&!motionCooldown) onMotionDetected();
     }
-    prevFrameData = new Uint8ClampedArray(curr);
+    prevFrameData=new Uint8ClampedArray(curr);
   }
   mLoop();
 }
 
 function onMotionDetected() {
-  motionCooldown = true;
+  motionCooldown=true;
   motionBadge.classList.add('active');
-  // Auto-scan on motion
-  if (!scanActive) toggleScan();
-  if (autoRecordOnMotion && !isRecording) startRecording();
-  setTimeout(() => {
-    motionBadge.classList.remove('active');
-    motionCooldown = false;
-  }, 3000);
+  vibrate(80);
+  if(autoScanOnMotion&&!scanActive) toggleScan();
+  if(autoRecordOnMotion&&!isRecording) startRecording();
+  setTimeout(()=>{motionBadge.classList.remove('active');motionCooldown=false;},3000);
 }
 
 // ── SETTINGS ─────────────────────────────────────────
-const settingsPanel = document.getElementById('settings-panel');
-const dimmer = document.getElementById('dimmer');
-document.getElementById('gear-btn').onclick = openSettings;
-document.getElementById('settings-close').onclick = closeSettings;
-dimmer.onclick = closeSettings;
+const settingsPanel=document.getElementById('settings-panel');
+const dimmer=document.getElementById('dimmer');
+document.getElementById('gear-btn').onclick=openSettings;
+document.getElementById('settings-close').onclick=closeSettings;
+dimmer.onclick=closeSettings;
+function openSettings(){settingsPanel.classList.add('open');dimmer.classList.add('active');}
+function closeSettings(){settingsPanel.classList.remove('open');dimmer.classList.remove('active');}
 
-function openSettings() {
-  settingsPanel.classList.add('open');
-  dimmer.classList.add('active');
-}
-function closeSettings() {
-  settingsPanel.classList.remove('open');
-  dimmer.classList.remove('active');
-}
-
-// Resolution buttons
-document.querySelectorAll('.res-btn').forEach(btn => {
-  btn.onclick = () => {
-    document.querySelectorAll('.res-btn').forEach(b => b.classList.remove('active'));
+document.querySelectorAll('.res-btn').forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll('.res-btn').forEach(b=>b.classList.remove('active'));
     btn.classList.add('active');
-    const [w,h] = btn.dataset.res.split('x').map(Number);
-    resW = w; resH = h;
-    resBadge.textContent = `${w}×${h}`;
+    const[w,h]=btn.dataset.res.split('x').map(Number);
+    resW=w;resH=h;
+    resBadge.textContent=`${w}×${h}`;
     showToast(`Resolution: ${w}×${h}`);
   };
 });
 
-// Motion sensitivity
-document.getElementById('motion-sens').oninput = function() {
-  motionSensitivity = parseInt(this.value);
-};
+document.getElementById('motion-sens').oninput=function(){motionSensitivity=parseInt(this.value);};
+document.getElementById('para-thresh').oninput=function(){paranormalThreshold=parseInt(this.value);};
 
-// Paranormal threshold
-document.getElementById('para-thresh').oninput = function() {
-  paranormalThreshold = parseInt(this.value);
-};
+const scanIntSet=document.getElementById('scan-interval-set');
+const scanIntVal=document.getElementById('scan-interval-val');
+scanIntSet.oninput=function(){scanSeconds=parseInt(this.value);scanIntVal.textContent=`${scanSeconds}s`;};
 
-// Scan interval
-const scanIntSet = document.getElementById('scan-interval-set');
-const scanIntVal = document.getElementById('scan-interval-val');
-scanIntSet.oninput = function() {
-  scanSeconds = parseInt(this.value);
-  scanIntVal.textContent = `${scanSeconds} sec`;
+const autoRecState=document.getElementById('auto-rec-state');
+autoRecState.onclick=()=>{
+  autoRecordOnMotion=!autoRecordOnMotion;
+  autoRecState.textContent=autoRecordOnMotion?'ON':'OFF';
+  autoRecState.style.color=autoRecordOnMotion?'var(--amber)':'rgba(255,255,255,0.3)';
 };
-
-// Auto-rec toggle
-const autoRecState = document.getElementById('auto-rec-state');
-autoRecState.onclick = () => {
-  autoRecordOnMotion = !autoRecordOnMotion;
-  autoRecState.textContent = autoRecordOnMotion ? 'ON' : 'OFF';
-  autoRecState.style.color = autoRecordOnMotion ? 'var(--amber)' : 'rgba(255,255,255,0.3)';
+const autoScanState=document.getElementById('auto-scan-state');
+autoScanState.onclick=()=>{
+  autoScanOnMotion=!autoScanOnMotion;
+  autoScanState.textContent=autoScanOnMotion?'ON':'OFF';
+  autoScanState.style.color=autoScanOnMotion?'var(--magenta)':'rgba(255,255,255,0.3)';
 };
 
 // ── TOAST ─────────────────────────────────────────────
 let toastTimeout;
-function showToast(msg) {
-  toast.textContent = msg;
-  toast.classList.add('show');
+function showToast(msg){
+  toast.textContent=msg; toast.classList.add('show');
   clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(() => toast.classList.remove('show'), 2800);
+  toastTimeout=setTimeout(()=>toast.classList.remove('show'),2800);
 }
 
-// ── KEYBOARD SHORTCUTS ────────────────────────────────
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowRight') switchFilter(currentFilterIdx + 1);
-  else if (e.key === 'ArrowLeft') switchFilter(currentFilterIdx - 1);
-  else if (e.key === 'r' || e.key === 'R') { isRecording ? stopRecording() : startRecording(); }
-  else if (e.key === 's' || e.key === 'S') document.getElementById('btn-snap').click();
-  else if (e.key === 'Escape') closeSettings();
+// ── KEYBOARD SHORTCUTS ───────────────────────────────
+document.addEventListener('keydown',(e)=>{
+  if(e.key==='ArrowRight') switchFilter(currentFilterIdx+1);
+  else if(e.key==='ArrowLeft') switchFilter(currentFilterIdx-1);
+  else if(e.key==='r'||e.key==='R'){ isRecording?stopRecording():startRecording(); }
+  else if(e.key==='s'||e.key==='S') document.getElementById('btn-snap').click();
+  else if(e.key==='Escape') closeSettings();
 });
 </script>
 </body>
